@@ -235,6 +235,9 @@ const CATEGORY_OVERRIDES: Record<string, string> = {
   "lceda-layout-skill": "design",
   "sendcutsend": "design",
   "architecture-design": "design",
+  "cad": "design",
+  "post-acceptance": "writing",
+  "nature-data": "research",
   "expression-skill": "writing",
 
   "sci-skills": "writing",
@@ -265,6 +268,7 @@ const CATEGORY_OVERRIDES: Record<string, string> = {
   "agent-output-spec": "docs",
   "disk-hygiene": "ops",
   "grill-me": "general",
+  "grill-me-skill-main": "general",
 };
 
 function badgeFor(name: string, category: string): string {
@@ -341,7 +345,7 @@ const CATEGORY_TRIGGERS: Record<string, string[]> = {
   ops: ["磁盘", "清理", "mcp", "编排", "运维", "技能"],
 };
 
-function scoreSkill(skill: SkillRecord, query: string): number {
+export function scoreSkill(skill: SkillRecord, query: string): number {
   const normalized = query.toLowerCase().trim();
   if (!normalized) return 0;
   const haystack = (skill.name + " " + skill.description + " " + skill.badge + " " + skill.purposeZh).toLowerCase();
@@ -360,13 +364,122 @@ function scoreSkill(skill: SkillRecord, query: string): number {
   return score;
 }
 
+
+interface StageSpec {
+  id: string;
+  title: string;
+  hint: string;
+  categories: string[];
+  keywords: string[];
+  preferred?: string[];
+  avoid?: string[];
+}
+
+export const STAGE_TEMPLATES: Record<string, StageSpec[]> = {
+  paper: [
+    { id: "topic", title: "选题与检索", hint: "确定问题，检索并整理文献", categories: ["research", "knowledge"], keywords: ["选题", "文献", "检索", "ideation", "literature", "research", "survey"] },
+    { id: "data", title: "数据与分析", hint: "实验、数据处理与统计", categories: ["research"], keywords: ["实验", "数据", "分析", "统计", "data", "analysis", "statistic", "kaggle"] },
+    { id: "write", title: "撰写与润色", hint: "成稿、改写与语言润色", categories: ["writing"], keywords: ["写作", "润色", "论文", "manuscript", "writing", "polish", "draft"] },
+    { id: "figure", title: "图表与呈现", hint: "出版级图表与汇报材料", categories: ["design"], keywords: ["图表", "绘图", "figure", "chart", "presentation", "ppt"] },
+    { id: "submit", title: "投稿与复审", hint: "自查、投稿与回复审稿", categories: ["writing"], keywords: ["投稿", "审稿", "review", "response", "patent", "nsfc"] }
+  ],
+  ppt: [
+    { id: "outline", title: "内容梳理", hint: "搭大纲、定主线与叙事", categories: ["writing"], keywords: ["大纲", "内容", "outline", "story", "结构", "文档", "共写", "draft"] },
+    { id: "design", title: "视觉设计", hint: "配色、版式与模板", categories: ["design"], keywords: ["设计", "配色", "模板", "design", "theme", "layout"] },
+    { id: "build", title: "生成与打磨", hint: "产出幻灯片并逐页优化", categories: ["design", "docs"], keywords: ["ppt", "slide", "presentation", "deck"] },
+    { id: "script", title: "讲稿与交付", hint: "讲稿、备注与最终交付", categories: ["writing", "docs"], keywords: ["讲稿", "备注", "script", "speaker", "汇报", "交付", "output"], preferred: ["expression-skill", "agent-output-spec", "doc-coauthoring"], avoid: ["citation-verification", "sci-skills-manuscript-writing", "nature-writing", "ml-paper-writing", "paper-self-review", "review-response", "sci-skills-reviewer-response"] }
+  ],
+  coding: [
+    { id: "clarify", title: "需求澄清", hint: "把目标、边界和验收问清楚", categories: ["general", "coding", "docs"], keywords: ["需求", "澄清", "grill", "spec", "plan"], preferred: ["grill-me", "planning-with-files"], avoid: ["bug-detective", "plugin-structure"] },
+    { id: "design", title: "方案设计", hint: "架构、接口与插件结构", categories: ["coding", "design"], keywords: ["架构", "设计", "plugin", "architecture", "api"] },
+    { id: "build", title: "编码实现", hint: "写代码、接依赖、跑通主流程", categories: ["coding"], keywords: ["开发", "编码", "coding", "implement", "build"] },
+    { id: "test", title: "测试验证", hint: "复现问题、测试与回归", categories: ["coding"], keywords: ["测试", "调试", "bug", "test", "verification", "debug"] },
+    { id: "ship", title: "审查与交付", hint: "代码审查、提交与产出规范", categories: ["coding", "ops"], keywords: ["审查", "review", "git", "output", "交付"] }
+  ],
+  knowledge: [
+    { id: "ingest", title: "采集入库", hint: "抓取资料并清洗入库", categories: ["knowledge"], keywords: ["采集", "入库", "source", "ingest", "web"] },
+    { id: "connect", title: "整理连接", hint: "做笔记、建索引、连知识", categories: ["knowledge"], keywords: ["整理", "笔记", "note", "link", "obsidian", "zotero"] },
+    { id: "produce", title: "产出复用", hint: "综述、报告与可复用产物", categories: ["knowledge", "writing"], keywords: ["产出", "综述", "artifact", "summary", "report"] }
+  ],
+  docs: [
+    { id: "plan", title: "结构规划", hint: "定结构、大纲与交付格式", categories: ["docs", "writing"], keywords: ["结构", "大纲", "outline", "spec"] },
+    { id: "build", title: "生成整理", hint: "文档、表格与归档整理", categories: ["docs"], keywords: ["文档", "表格", "excel", "pdf", "document", "spreadsheet"] },
+    { id: "check", title: "校对交付", hint: "校对、规范与最终验收", categories: ["docs", "writing"], keywords: ["校对", "规范", "output", "review", "验收"] }
+  ],
+  general: [
+    { id: "clarify", title: "澄清需求", hint: "先明确目标和约束", categories: ["general"], keywords: ["需求", "clarity", "plan", "grill"] },
+    { id: "execute", title: "执行任务", hint: "选择合适技能推进主线", categories: [], keywords: [] },
+    { id: "verify", title: "验证交付", hint: "检查结果并规范产出", categories: ["ops", "docs"], keywords: ["验证", "test", "output", "review", "交付"] }
+  ]
+};
+
+function pickTemplate(query: string): string {
+  const q = query.toLowerCase();
+  if (/插件|代码|开发|调试|bug|plugin|api|git|测试|编程|重构|coding/.test(q)) return "coding";
+  if (/ppt|演示|幻灯片|汇报|答辩|slide|presentation|deck/.test(q)) return "ppt";
+  if (/知识库|笔记|obsidian|zotero|文献管理|knowledge|vault/.test(q)) return "knowledge";
+  if (/论文|paper|manuscript|投稿|期刊|文献|research|审稿|patent|nsfc/.test(q)) return "paper";
+  if (/文档|表格|excel|pdf|报告|归档|整理|document|spreadsheet/.test(q)) return "docs";
+  return "general";
+}
+
+function tokenize(text: string): string[] {
+  const lower = text.toLowerCase();
+  const ascii = lower.match(/[a-z0-9][a-z0-9+#._-]*/g) ?? [];
+  const cjkRuns = lower.match(/[\u4e00-\u9fff]+/g) ?? [];
+  const out = [...ascii];
+  for (const run of cjkRuns) {
+    out.push(run);
+    for (let i = 0; i < run.length - 1; i++) out.push(run.slice(i, i + 2));
+  }
+  return out;
+}
+
+function skillDoc(skill: SkillRecord): string {
+  return [skill.name, skill.name, skill.name, skill.badge, skill.badge, skill.purposeZh, skill.purposeZh, skill.description].join(" ");
+}
+
+export function bm25Scores(skills: SkillRecord[], query: string): number[] {
+  const docs = skills.map((skill) => tokenize(skillDoc(skill)));
+  const avg = docs.reduce((sum, doc) => sum + doc.length, 0) / Math.max(docs.length, 1);
+  const df = new Map<string, number>();
+  for (const doc of docs) for (const term of new Set(doc)) df.set(term, (df.get(term) ?? 0) + 1);
+  const terms = [...new Set(tokenize(query))];
+  const n = skills.length;
+  return docs.map((doc) => {
+    const tf = new Map<string, number>();
+    for (const term of doc) tf.set(term, (tf.get(term) ?? 0) + 1);
+    let score = 0;
+    for (const term of terms) {
+      const f = tf.get(term) ?? 0;
+      if (!f) continue;
+      const docFreq = df.get(term) ?? 0;
+      const idf = Math.log(1 + (n - docFreq + 0.5) / (docFreq + 0.5));
+      const norm = 1 - 0.75 + 0.75 * (doc.length / Math.max(avg, 1));
+      score += ((f * 2.2) / (f + 1.2 * norm)) * idf;
+    }
+    return score;
+  });
+}
+
+function keywordHits(text: string, words: string[]): number {
+  const lower = text.toLowerCase();
+  let hits = 0;
+  for (const word of words) if (lower.includes(word.toLowerCase())) hits += 1;
+  return hits;
+}
+
 export async function recommendSkills(query: string, limit = 8) {
   const { skills, categories } = await collectSkills();
   const lim = Math.min(Math.max(Number(limit) || 8, 1), 20);
   const categoryZh = new Map(categories.map((category) => [category.id, category.zh]));
-  const ranked = skills
-    .map((skill) => ({ skill, score: scoreSkill(skill, query) }))
-    .sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name));
+  const bm = bm25Scores(skills, query);
+  const weighted = skills.map((skill, index) => ({
+    skill,
+    index,
+    score: bm[index] * 2 + scoreSkill(skill, query)
+  }));
+  const ranked = [...weighted].sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name));
   const candidates = ranked
     .filter((item) => item.score > 0)
     .slice(0, lim)
@@ -375,13 +488,52 @@ export async function recommendSkills(query: string, limit = 8) {
       badge: item.skill.badge,
       category: item.skill.category,
       categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
-      description: item.skill.description,
       purposeZh: item.skill.purposeZh,
       sources: item.skill.sources,
       path: item.skill.path,
-      score: item.score
+      score: Math.round(item.score * 100) / 100
     }));
-  return { stage: "m1", total: skills.length, candidates };
+
+  const templateKey = pickTemplate(query);
+  const used = new Set<string>();
+  const chain = (STAGE_TEMPLATES[templateKey] ?? STAGE_TEMPLATES.general).map((stage) => {
+    const scored = weighted.map((item) => {
+      const text = item.skill.name + " " + item.skill.badge + " " + item.skill.purposeZh;
+      let score = item.score * 0.6;
+      if (stage.categories.includes(item.skill.category)) score += 2;
+      score += keywordHits(text, stage.keywords) * 5;
+      const skillName = item.skill.name.toLowerCase();
+      if (stage.preferred?.some((name) => skillName === name.toLowerCase())) score += 40;
+      if (stage.avoid?.some((name) => skillName === name.toLowerCase())) score -= 40;
+      return { ...item, score };
+    });
+    const inCategory = stage.categories.length
+      ? scored.filter((item) => stage.categories.includes(item.skill.category))
+      : scored;
+    const base = inCategory.length ? inCategory : scored;
+    const fresh = base.filter((item) => !used.has(item.skill.name));
+    const pool = [...(fresh.length ? fresh : base)].sort(
+      (a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name)
+    );
+    const chosen = pool.slice(0, 2);
+    for (const item of chosen) used.add(item.skill.name);
+    return {
+      id: stage.id,
+      title: stage.title,
+      hint: stage.hint,
+      skills: chosen.map((item) => ({
+        name: item.skill.name,
+        badge: item.skill.badge,
+        category: item.skill.category,
+        categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
+        purposeZh: item.skill.purposeZh,
+        sources: item.skill.sources,
+        score: Math.round(item.score * 100) / 100
+      }))
+    };
+  });
+
+  return { stage: "m2", template: templateKey, total: skills.length, chain, candidates };
 }
 
 export const name = "dsh-skill-radar";
@@ -402,7 +554,7 @@ function registerRoutes(ctx: any) {
   ctx.inject(["connection"], (connCtx: any) => {
     const connection = connCtx.connection ?? (typeof connCtx.get === "function" ? connCtx.get("connection") : undefined);
     if (!connection?.fetch?.register) return;
-    const handler = async () => {
+    const skillsHandler = async () => {
       try {
         const data = await collectSkills();
         return jsonResponse({ ok: true, data });
@@ -410,15 +562,38 @@ function registerRoutes(ctx: any) {
         return jsonResponse({ ok: false, error: String(error) }, 500);
       }
     };
-    const register = () =>
-      connection.fetch.register({
-        path: "/api/skill-radar/skills",
-        methods: ["GET"],
-        requestBody: "buffered",
-        fetch: handler,
-      });
+    const recommendHandler = async (request: Request) => {
+      try {
+        const url = new URL(request.url);
+        const query = url.searchParams.get("q") ?? "";
+        const limit = Number(url.searchParams.get("limit") ?? 8);
+        const data = await recommendSkills(query, limit);
+        return jsonResponse({ ok: true, data });
+      } catch (error) {
+        return jsonResponse({ ok: false, error: String(error) }, 500);
+      }
+    };
+    const register = () => {
+      const disposers = [
+        connection.fetch.register({
+          path: "/api/skill-radar/skills",
+          methods: ["GET"],
+          requestBody: "buffered",
+          fetch: skillsHandler,
+        }),
+        connection.fetch.register({
+          path: "/api/skill-radar/recommend",
+          methods: ["GET"],
+          requestBody: "buffered",
+          fetch: recommendHandler,
+        }),
+      ];
+      return () => {
+        for (const dispose of disposers) void dispose();
+      };
+    };
     if (typeof connCtx.effect === "function") {
-      connCtx.effect(register, "skill-radar skills route");
+      connCtx.effect(register, "skill-radar routes");
     } else {
       register();
     }
@@ -431,7 +606,7 @@ export function apply(ctx: any) {
     ctx.tools.register({
       name: "recommend_skills",
       description:
-        "List locally installed agent skills that match a user task or project description. Scans dsh/codex/agents/cc-switch skill libraries, dedupes by skill name, and scores by bilingual category keywords. Full stage chains and project node maps land in later milestones.",
+        "Recommend locally installed agent skills for a user task or project. Scans dsh/codex/agents/cc-switch libraries, dedupes by skill name, ranks with bilingual BM25 plus category triggers, and groups the best skills into an ordered task chain (stages). Use it at the start of a multi-step task to decide which skills to invoke at each stage.",
       parameters: {
         type: "object",
         properties: {
@@ -450,6 +625,16 @@ export function apply(ctx: any) {
       output: {
         schema: { type: "object" },
         render: (_args: any, value: any) => {
+          const chain = Array.isArray(value?.chain) ? value.chain : [];
+          if (chain.length) {
+            const lines = chain.map((stage: any, index: number) => {
+              const skills = (stage.skills ?? [])
+                .map((skill: any) => skill.badge + " (" + skill.name + ")")
+                .join(" / ");
+              return String(index + 1) + ". " + stage.title + " — " + stage.hint + "\n   → " + skills;
+            });
+            return [{ type: "text", text: "skill-radar · 任务链路\n" + lines.join("\n") }];
+          }
           const candidates = Array.isArray(value?.candidates) ? value.candidates : [];
           const lines = candidates.map(
             (candidate: any) =>
@@ -485,10 +670,3 @@ export function apply(ctx: any) {
     registerTool();
   }
 }
-
-
-
-
-
-
-

@@ -1,22 +1,35 @@
 # dsh-skill-radar
 
-DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐技能链路。
+DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐分阶段技能链路。
 
-> 状态：**M1 技能雷达面板**（本地技能扫描去重 + 领域色徽章 + hover 大号渐变艺术字 + 中文用途）
+> 状态：**M2 已完成**（多源扫描去重 + 中文用途徽章 + BM25 检索 + 任务阶段链路 + 会话清单）
 
 ## 痛点
 
 - Agent 技能越来越多（本机 80+），名字短、描述少，用户不知道每个技能是干什么的
 - 多步项目里不知道该在哪个阶段唤醒哪个技能
+- 即使找到了单个技能，也很难把“检索 → 分析 → 写作 → 交付”串成一条完整工作流
 
-## 当前能力（M1）
+## 当前能力
+
+### M1 · 技能雷达
 
 - 扫描 4 个本地技能来源：`~/.dsh/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.cc-switch/skills`
 - 按 `SKILL.md` frontmatter 的 `name` 去重，来源合并为元数据；同一分类内 dsh 可加载技能优先
 - 8 个领域分类与固定配色：设计演示 / 科研写作 / 科研分析 / 知识管理 / 文档办公 / 编程开发 / 系统运维 / 通用
 - 侧边栏「技能雷达」面板：搜索、分类筛选、行内彩色徽章；悬停或点击展开大号渐变艺术字标题 + 中文用途 + 来源
-- `recommend_skills` 工具：中英双语规则打分，按任务返回候选技能
-- Host API：`GET /api/skill-radar/skills`（返回去重后的技能清单与分类）
+- Host API：`GET /api/skill-radar/skills`
+
+### M2 · 任务链路
+
+- 中英双语本地 BM25 检索；中文按双字切分，不依赖外部模型或网络
+- 结合类目触发词与任务阶段模板，把候选技能组织成有顺序的链路
+- 内置 6 类模板：`paper`、`ppt`、`coding`、`knowledge`、`docs`、`general`
+- 面板新增「技能库 / 任务链路」双模式：输入项目目标即可按阶段查看主选技能
+- 每个节点支持勾选、复制完整清单，方便把计划交回给 agent
+- `recommend_skills` 工具返回 `chain`，工具卡片可展示任务链路
+- Host API：`GET /api/skill-radar/recommend?q=<任务描述>&limit=12`
+- 随包提供 `skills/skill-radar/SKILL.md`，提示 agent 在多步任务开始时调用 `recommend_skills`
 
 ## 里程碑
 
@@ -24,31 +37,38 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 |---|---|---|
 | M0 | 插件骨架：侧边栏入口 + `recommend_skills` 注册 + 读取 `~/.dsh/skills` | ✅ |
 | M1 | 多源技能清单去重 + 领域色徽章 + hover 大号艺术字 + 中文用途 | ✅ |
-| M2 | 双语本地检索（BM25）+ 任务阶段链路 + 会话 checklist | ⬜ |
-| M3 | LLM 精修标签 + 项目节点技能地图（每节点主选/备选技能、唤醒语、产出物、验收标准） | ⬜ |
+| M2 | 双语本地检索（BM25）+ 任务阶段链路 + 会话 checklist | ✅ |
+| M3 | LLM 精修标签 + 可编辑项目节点技能地图（主选/备选、唤醒语、产出物、验收标准） | ⬜ |
 
 ## 本地开发
 
 ```bash
 npm install
-npm run build          # 产出 lib/index.js（host）与 lib/client.js（client）
+npm run build
 dsh plugin --profile web add "link:C:/Users/Lenovo/Documents/ChatGPT/skill-use-well"
 dsh web --no-open --port 4319
 ```
 
-API 验证（浏览器会话 Cookie 通过 `?token=` 换取）：
+构建会产出 `lib/index.js`（host）与 `lib/client.js`（client）。服务首次启动需要几十秒，并会在终端输出带 `token` 的访问地址。
+
+## API 验证
+
+Host API 不接受单独的 Bearer token；先通过页面换取 Cookie：
 
 ```bash
 curl -c cookies.txt "http://127.0.0.1:4319/?token=<token>"
 curl -b cookies.txt "http://127.0.0.1:4319/api/skill-radar/skills"
+curl -b cookies.txt "http://127.0.0.1:4319/api/skill-radar/recommend?q=nature%20%E8%AE%BA%E6%96%87&limit=12"
 ```
 
 ## 结构
 
-- `src/index.ts` — host 插件：扫描/去重/分类/中文用途、`recommend_skills` 工具、`/api/skill-radar/skills` 路由
-- `src/client.tsx` — client 插件：`sidebar.panellist` 技能雷达面板
+- `src/index.ts` — host 插件：扫描/去重/分类/中文用途、BM25、阶段模板、`recommend_skills` 工具与 API 路由
+- `src/client.tsx` — client 插件：`sidebar.panellist` 技能库与任务链路面板
+- `skills/skill-radar/SKILL.md` — 随包技能说明，指导 agent 在多步任务中使用推荐链路
+- `scripts/build.mjs` — esbuild 构建脚本
 - `cordis.patch.yml` — bundle 挂载入口
-- `草稿/ref/` — 参考实现（`@michengai/dsh-skills-manager` 解包，仅作学习，不入库）
+- `草稿/ref/` — 参考实现（仅学习，不入库）
 
 ## License
 

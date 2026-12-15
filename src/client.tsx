@@ -12,11 +12,34 @@ type Skill = {
 
 type Category = { id: string; zh: string; en: string; color: string; icon: string };
 
+type ChainSkill = {
+  name: string;
+  badge: string;
+  category: string;
+  categoryZh: string;
+  purposeZh: string;
+  sources: string[];
+  score: number;
+};
+
+type ChainStage = { id: string; title: string; hint: string; skills: ChainSkill[] };
+
+type ChainData = { template: string; total: number; chain: ChainStage[]; candidates: ChainSkill[] };
+
 const SOURCE_LABEL: Record<string, string> = {
   dsh: "DSH",
   codex: "Codex",
   agents: "Agents",
   ccswitch: "cc-switch"
+};
+
+const TEMPLATE_LABEL: Record<string, string> = {
+  paper: "论文",
+  ppt: "演示",
+  coding: "开发",
+  knowledge: "知识库",
+  docs: "文档",
+  general: "通用"
 };
 
 function rgba(hex: string, alpha: number): string {
@@ -36,15 +59,23 @@ function mixWhite(hex: string, ratio: number): string {
 }
 
 const CSS = [
-  ".sr-root{display:flex;flex-direction:column;gap:9px;height:100%;box-sizing:border-box;padding:13px 11px 9px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:12px;color:inherit;--sr-border:rgba(148,163,184,.22);}",
+  ".sr-root{display:flex;flex-direction:column;gap:8px;height:100%;box-sizing:border-box;padding:13px 11px 9px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:12px;color:inherit;--sr-border:rgba(148,163,184,.22);}",
   ".sr-head{display:flex;align-items:center;gap:7px;}",
   ".sr-title{font-size:17px;font-weight:800;letter-spacing:.6px;background:linear-gradient(92deg,#22d3ee,#818cf8 45%,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent;}",
   ".sr-count{font-size:10px;padding:1px 8px;border-radius:999px;border:1px solid rgba(129,140,248,.5);color:#a5b4fc;white-space:nowrap;}",
   ".sr-refresh{margin-left:auto;border:1px solid var(--sr-border);background:transparent;color:inherit;opacity:.55;border-radius:7px;font-size:10px;padding:2px 7px;cursor:pointer;}",
   ".sr-refresh:hover{opacity:1;border-color:rgba(34,211,238,.55);color:#67e8f9;}",
-  ".sr-search input{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1px solid var(--sr-border);background:rgba(148,163,184,.07);color:inherit;font-size:12px;outline:none;transition:border-color .15s;}",
-  ".sr-search input::placeholder{opacity:.4;}",
-  ".sr-search input:focus{border-color:rgba(34,211,238,.6);}",
+  ".sr-tabs{display:flex;gap:2px;border:1px solid var(--sr-border);border-radius:8px;padding:2px;}",
+  ".sr-tab{flex:1;border:0;background:transparent;color:inherit;font-size:11px;padding:3px 0;border-radius:6px;cursor:pointer;opacity:.55;transition:all .15s;}",
+  ".sr-tab:hover{opacity:.9;}",
+  ".sr-tab.is-on{background:rgba(129,140,248,.16);opacity:1;color:#a5b4fc;font-weight:600;}",
+  ".sr-search input,.sr-task input{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1px solid var(--sr-border);background:rgba(148,163,184,.07);color:inherit;font-size:12px;outline:none;transition:border-color .15s;}",
+  ".sr-search input::placeholder,.sr-task input::placeholder{opacity:.4;}",
+  ".sr-search input:focus,.sr-task input:focus{border-color:rgba(34,211,238,.6);}",
+  ".sr-task{display:flex;gap:6px;}",
+  ".sr-task button{flex:none;border:1px solid rgba(129,140,248,.55);background:rgba(129,140,248,.16);color:#c7d2fe;border-radius:9px;font-size:11px;padding:0 10px;cursor:pointer;}",
+  ".sr-task button:hover{background:rgba(129,140,248,.26);}",
+  ".sr-task button:disabled{opacity:.4;cursor:default;}",
   ".sr-legend{display:flex;flex-wrap:wrap;gap:5px;}",
   ".sr-chip{cursor:pointer;user-select:none;border-radius:999px;padding:2px 8px;font-size:10.5px;line-height:1.5;border:1px solid var(--sr-border);background:transparent;color:inherit;opacity:.72;transition:all .15s;}",
   ".sr-chip:hover{opacity:1;}",
@@ -71,9 +102,18 @@ const CSS = [
   ".sr-arttitle{font-size:21px;font-weight:900;line-height:1.15;letter-spacing:1.2px;background:linear-gradient(96deg,var(--c) 0%,var(--c2) 55%,var(--c) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 9px var(--cg));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
   ".sr-purpose{margin-top:5px;font-size:11.5px;line-height:1.55;opacity:.86;}",
   ".sr-path{margin-top:5px;font-family:ui-monospace,monospace;font-size:9px;opacity:.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-  ".sr-empty{padding:26px 8px;text-align:center;opacity:.5;font-size:12px;}",
-  ".sr-err{margin:8px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-size:11px;line-height:1.5;word-break:break-all;}",
-  ".sr-foot{font-size:9.5px;opacity:.35;text-align:center;flex:none;}"
+  ".sr-empty{padding:26px 8px;text-align:center;opacity:.5;font-size:12px;line-height:1.7;}",
+  ".sr-err{margin:6px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-size:11px;line-height:1.5;word-break:break-all;}",
+  ".sr-foot{font-size:9.5px;opacity:.35;text-align:center;flex:none;}",
+  ".sr-tpl{font-size:9.5px;opacity:.5;margin:2px 0 4px;}",
+  ".sr-stage{border:1px solid var(--sr-border);border-left:3px solid var(--c);border-radius:9px;padding:7px 9px;margin-bottom:7px;background:rgba(148,163,184,.035);}",
+  ".sr-shead{display:flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;}",
+  ".sr-step{width:17px;height:17px;border-radius:50%;background:var(--cb);color:var(--c);font-size:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700;}",
+  ".sr-shint{font-size:10px;opacity:.48;margin:2px 0 5px 23px;}",
+  ".sr-skill{display:flex;align-items:center;gap:6px;padding:2px 0;min-width:0;}",
+  ".sr-skill input{accent-color:var(--c);flex:none;margin:0;cursor:pointer;}",
+  ".sr-spurpose{font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}",
+  ".sr-skill.is-done .sr-badge,.sr-skill.is-done .sr-spurpose{opacity:.35;text-decoration:line-through;}"
 ].join("\n");
 
 function Row(props: { skill: Skill; cat?: Category; open: boolean; toggle: () => void }) {
@@ -129,6 +169,12 @@ export function SkillRadarPanel() {
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState("all");
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
+  const [mode, setMode] = React.useState<"library" | "chain">("library");
+  const [task, setTask] = React.useState("");
+  const [chain, setChain] = React.useState<ChainData | null>(null);
+  const [chainLoading, setChainLoading] = React.useState(false);
+  const [chainError, setChainError] = React.useState("");
+  const [checked, setChecked] = React.useState<Record<string, boolean>>({});
 
   const load = React.useCallback(async () => {
     setError("");
@@ -148,6 +194,37 @@ export function SkillRadarPanel() {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  const runChain = React.useCallback(async () => {
+    const q = task.trim();
+    if (!q) return;
+    setChainLoading(true);
+    setChainError("");
+    try {
+      const res = await fetch("/api/skill-radar/recommend?q=" + encodeURIComponent(q) + "&limit=12", {
+        headers: { accept: "application/json" }
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json: any = await res.json();
+      if (!json?.ok) throw new Error(json?.error || "接口返回失败");
+      setChain(json.data as ChainData);
+    } catch (err) {
+      setChainError(String((err as Error)?.message ?? err));
+    } finally {
+      setChainLoading(false);
+    }
+  }, [task]);
+
+  const copyChain = React.useCallback(() => {
+    if (!chain || typeof navigator === "undefined" || !navigator.clipboard) return;
+    const text = chain.chain
+      .map((stage, index) => {
+        const items = stage.skills.map((skill) => "- " + skill.badge + " (" + skill.name + ")").join("\n");
+        return index + 1 + ". " + stage.title + "（" + stage.hint + "）\n" + items;
+      })
+      .join("\n\n");
+    void navigator.clipboard.writeText("技能雷达 · 任务链路\n\n" + text);
+  }, [chain]);
 
   const counts = React.useMemo(() => {
     const map: Record<string, number> = {};
@@ -184,17 +261,8 @@ export function SkillRadarPanel() {
 
   const total = skills?.length ?? 0;
 
-  return (
-    <div className="sr-root">
-      <style>{CSS}</style>
-      <div className="sr-head">
-        <span className="sr-title">技能雷达</span>
-        <span className="sr-count">{total ? total + " 项技能" : "扫描中"}</span>
-        <button className="sr-refresh" onClick={() => void load()} title="重新扫描技能库">
-          刷新
-        </button>
-      </div>
-
+  const libraryView = (
+    <>
       <div className="sr-search">
         <input
           value={query}
@@ -274,8 +342,111 @@ export function SkillRadarPanel() {
           );
         })}
       </div>
+    </>
+  );
 
-      <div className="sr-foot">悬停查看大字用途 · 点击固定展开</div>
+  const chainView = (
+    <>
+      <div className="sr-task">
+        <input
+          value={task}
+          onChange={(event) => setTask(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void runChain();
+          }}
+          placeholder="描述项目或任务，如：做国自然答辩PPT"
+          spellCheck={false}
+        />
+        <button onClick={() => void runChain()} disabled={chainLoading || !task.trim()}>
+          {chainLoading ? "…" : "生成"}
+        </button>
+      </div>
+
+      {chainError ? <div className="sr-err">生成失败：{chainError}</div> : null}
+
+      <div className="sr-list">
+        {!chain && !chainLoading ? (
+          <div className="sr-empty">
+            输入项目目标，按阶段生成技能链。
+            <br />
+            例如：写一篇 Nature 论文 / 做答辩 PPT / 开发并调试插件
+          </div>
+        ) : null}
+        {chain ? (
+          <>
+            <div className="sr-tpl">
+              模板：{TEMPLATE_LABEL[chain.template] ?? chain.template} · 共 {chain.total} 个技能可选
+              <button className="sr-refresh" style={{ marginLeft: 8 }} onClick={copyChain}>
+                复制清单
+              </button>
+            </div>
+            {chain.chain.map((stage, index) => {
+              const color = catMap.get(stage.skills[0]?.category ?? "")?.color ?? "#818cf8";
+              const style = {
+                "--c": color,
+                "--cb": rgba(color, 0.14),
+                "--cg": rgba(color, 0.25)
+              } as React.CSSProperties;
+              return (
+                <div className="sr-stage" key={stage.id} style={style}>
+                  <div className="sr-shead">
+                    <span className="sr-step">{index + 1}</span>
+                    <span>{stage.title}</span>
+                  </div>
+                  <div className="sr-shint">{stage.hint}</div>
+                  {stage.skills.map((skill) => {
+                    const key = stage.id + ":" + skill.name;
+                    const done = Boolean(checked[key]);
+                    return (
+                      <label key={key} className={"sr-skill" + (done ? " is-done" : "")}>
+                        <input
+                          type="checkbox"
+                          checked={done}
+                          onChange={() =>
+                            setChecked((prev) => ({ ...prev, [key]: !prev[key] }))
+                          }
+                        />
+                        <span className="sr-badge">{skill.badge}</span>
+                        <span className="sr-spurpose" title={skill.purposeZh}>
+                          {skill.purposeZh}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="sr-root">
+      <style>{CSS}</style>
+      <div className="sr-head">
+        <span className="sr-title">技能雷达</span>
+        <span className="sr-count">{total ? total + " 项技能" : "扫描中"}</span>
+        <button className="sr-refresh" onClick={() => void load()} title="重新扫描技能库">
+          刷新
+        </button>
+      </div>
+
+      <div className="sr-tabs">
+        <button className={"sr-tab" + (mode === "library" ? " is-on" : "")} onClick={() => setMode("library")}>
+          技能库
+        </button>
+        <button className={"sr-tab" + (mode === "chain" ? " is-on" : "")} onClick={() => setMode("chain")}>
+          任务链路
+        </button>
+      </div>
+
+      {mode === "library" ? libraryView : chainView}
+
+      <div className="sr-foot">
+        {mode === "library" ? "悬停查看大字用途 · 点击固定展开" : "勾选即本地清单 · 可复制给 agent"}
+      </div>
     </div>
   );
 }
