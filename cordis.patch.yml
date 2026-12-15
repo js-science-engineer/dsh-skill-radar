@@ -1,0 +1,4 @@
+# dsh-skill-radar bundle patch
+- insert:
+    - id: skill-radar
+      name: dsh-skill-radar
