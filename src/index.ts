@@ -266,6 +266,9 @@ const CATEGORY_OVERRIDES: Record<string, string> = {
   "skill-quality-reviewer": "ops",
   "mcp-integration": "ops",
   "agent-output-spec": "docs",
+  "doc-coauthoring": "docs",
+  "planning-with-files": "general",
+  "verification-loop": "coding",
   "disk-hygiene": "ops",
   "grill-me": "general",
   "grill-me-skill-main": "general",
@@ -373,53 +376,55 @@ interface StageSpec {
   keywords: string[];
   preferred?: string[];
   avoid?: string[];
+  output: string;
+  acceptance: string;
 }
 
 export const STAGE_TEMPLATES: Record<string, StageSpec[]> = {
   paper: [
-    { id: "topic", title: "选题与检索", hint: "确定问题，检索并整理文献", categories: ["research", "knowledge"], keywords: ["选题", "文献", "检索", "ideation", "literature", "research", "survey"] },
-    { id: "data", title: "数据与分析", hint: "实验、数据处理与统计", categories: ["research"], keywords: ["实验", "数据", "分析", "统计", "data", "analysis", "statistic", "kaggle"] },
-    { id: "write", title: "撰写与润色", hint: "成稿、改写与语言润色", categories: ["writing"], keywords: ["写作", "润色", "论文", "manuscript", "writing", "polish", "draft"] },
-    { id: "figure", title: "图表与呈现", hint: "出版级图表与汇报材料", categories: ["design"], keywords: ["图表", "绘图", "figure", "chart", "presentation", "ppt"] },
-    { id: "submit", title: "投稿与复审", hint: "自查、投稿与回复审稿", categories: ["writing"], keywords: ["投稿", "审稿", "review", "response", "patent", "nsfc"] }
+    { id: "topic", title: "选题与检索", hint: "确定问题，检索并整理文献", categories: ["research", "knowledge"], keywords: ["选题", "文献", "检索", "ideation", "literature", "research", "survey"], output: "选题说明、检索式与文献清单", acceptance: "研究问题、受众与创新点明确；关键文献可追溯" },
+    { id: "data", title: "数据与分析", hint: "实验、数据处理与统计", categories: ["research"], keywords: ["实验", "数据", "分析", "统计", "data", "analysis", "statistic", "kaggle"], output: "数据处理记录、图表与统计结论", acceptance: "统计口径一致、结果可复现、结论有证据" },
+    { id: "write", title: "撰写与润色", hint: "成稿、改写与语言润色", categories: ["writing"], keywords: ["写作", "润色", "论文", "manuscript", "writing", "polish", "draft"], output: "章节初稿与修改记录", acceptance: "结构完整、论证连贯、引用与术语一致" },
+    { id: "figure", title: "图表与呈现", hint: "出版级图表与汇报材料", categories: ["design"], keywords: ["图表", "绘图", "figure", "chart", "presentation", "ppt"], output: "出版级图表与图注", acceptance: "分辨率、字体和配色符合目标期刊；图注自洽" },
+    { id: "submit", title: "投稿与复审", hint: "自查、投稿与回复审稿", categories: ["writing"], keywords: ["投稿", "审稿", "review", "response", "patent", "nsfc"], output: "投稿包与审稿回复草稿", acceptance: "格式、声明和附件齐全；审稿意见逐条回应" }
   ],
   ppt: [
-    { id: "outline", title: "内容梳理", hint: "搭大纲、定主线与叙事", categories: ["writing"], keywords: ["大纲", "内容", "outline", "story", "结构", "文档", "共写", "draft"] },
-    { id: "design", title: "视觉设计", hint: "配色、版式与模板", categories: ["design"], keywords: ["设计", "配色", "模板", "design", "theme", "layout"] },
-    { id: "build", title: "生成与打磨", hint: "产出幻灯片并逐页优化", categories: ["design", "docs"], keywords: ["ppt", "slide", "presentation", "deck"] },
-    { id: "script", title: "讲稿与交付", hint: "讲稿、备注与最终交付", categories: ["writing", "docs"], keywords: ["讲稿", "备注", "script", "speaker", "汇报", "交付", "output"], preferred: ["expression-skill", "agent-output-spec", "doc-coauthoring"], avoid: ["citation-verification", "sci-skills-manuscript-writing", "nature-writing", "ml-paper-writing", "paper-self-review", "review-response", "sci-skills-reviewer-response"] }
+    { id: "outline", title: "内容梳理", hint: "搭大纲、定主线与叙事", categories: ["writing", "design", "docs"], keywords: ["大纲", "内容", "outline", "story", "结构", "文档", "共写", "draft"], preferred: ["doc-coauthoring", "planning-with-files"], avoid: ["sci-skills-journal-recommendation", "writing-anti-ai", "paper2patent", "sci-skills-manuscript-writing", "nature-writing", "latex-conference-template-organizer"], output: "故事线、目录与逐页提纲", acceptance: "主线清楚、受众与时长匹配；每页只表达一个重点" },
+    { id: "design", title: "视觉设计", hint: "配色、版式与模板", categories: ["design"], keywords: ["设计", "配色", "模板", "design", "theme", "layout", "ppt", "slide"], avoid: ["pcb", "cad", "engineering-drawing", "fea", "lceda-layout-skill", "robot-simulation", "print3d", "sendcutsend", "render", "architecture-design", "frontend-design", "ui-ux-pro-max"], output: "视觉规范与模板", acceptance: "版式统一、层级清晰、关键数据可读" },
+    { id: "build", title: "生成与打磨", hint: "产出幻灯片并逐页优化", categories: ["design", "docs"], keywords: ["ppt", "slide", "presentation", "deck"], preferred: ["ppt-master", "ai-image-prompts-skill", "gzr-nsfc-ppt"], output: "完整幻灯片与素材包", acceptance: "全页完成、无溢出错位；图表与文字一致" },
+    { id: "script", title: "讲稿与交付", hint: "讲稿、备注与最终交付", categories: ["writing", "docs"], keywords: ["讲稿", "备注", "script", "speaker", "汇报", "交付", "output"], preferred: ["expression-skill", "agent-output-spec", "doc-coauthoring"], avoid: ["citation-verification", "sci-skills-manuscript-writing", "nature-writing", "ml-paper-writing", "paper-self-review", "review-response", "sci-skills-reviewer-response"], output: "讲稿、备注与交付包", acceptance: "能在目标时长讲完、过渡自然；文件命名和格式合规" }
   ],
   coding: [
-    { id: "clarify", title: "需求澄清", hint: "把目标、边界和验收问清楚", categories: ["general", "coding", "docs"], keywords: ["需求", "澄清", "grill", "spec", "plan"], preferred: ["grill-me", "planning-with-files"], avoid: ["bug-detective", "plugin-structure"] },
-    { id: "design", title: "方案设计", hint: "架构、接口与插件结构", categories: ["coding", "design"], keywords: ["架构", "设计", "plugin", "architecture", "api"] },
-    { id: "build", title: "编码实现", hint: "写代码、接依赖、跑通主流程", categories: ["coding"], keywords: ["开发", "编码", "coding", "implement", "build"] },
-    { id: "test", title: "测试验证", hint: "复现问题、测试与回归", categories: ["coding"], keywords: ["测试", "调试", "bug", "test", "verification", "debug"] },
-    { id: "ship", title: "审查与交付", hint: "代码审查、提交与产出规范", categories: ["coding", "ops"], keywords: ["审查", "review", "git", "output", "交付"] }
+    { id: "clarify", title: "需求澄清", hint: "把目标、边界和验收问清楚", categories: ["general", "coding", "docs"], keywords: ["需求", "澄清", "grill", "spec", "plan"], preferred: ["grill-me", "planning-with-files"], avoid: ["bug-detective", "plugin-structure"], output: "需求说明、边界与验收清单", acceptance: "目标、非目标、约束和验收标准都可执行" },
+    { id: "design", title: "方案设计", hint: "架构、接口与插件结构", categories: ["coding", "design"], keywords: ["架构", "设计", "plugin", "architecture", "api"], preferred: ["plugin-structure", "architecture-design", "orchestration"], output: "技术方案、接口与任务拆分", acceptance: "关键模块、数据流、失败路径和依赖明确" },
+    { id: "build", title: "编码实现", hint: "写代码、接依赖、跑通主流程", categories: ["coding"], keywords: ["开发", "编码", "coding", "implement", "build"], preferred: ["daily-coding", "frontend-design", "plugin-structure"], output: "可运行实现与变更说明", acceptance: "主流程跑通、关键路径有错误处理、无无关改动" },
+    { id: "test", title: "测试验证", hint: "复现问题、测试与回归", categories: ["coding"], keywords: ["测试", "调试", "bug", "test", "verification", "debug"], output: "测试记录与缺陷清单", acceptance: "核心场景通过、失败可复现、回归范围明确" },
+    { id: "ship", title: "审查与交付", hint: "代码审查、提交与产出规范", categories: ["coding", "ops"], keywords: ["审查", "review", "git", "output", "交付"], preferred: ["git-workflow", "agent-output-spec", "code-review-excellence"], output: "审查结论、提交与交付说明", acceptance: "差异可审查、构建通过、文档与版本信息完整" }
   ],
   knowledge: [
-    { id: "ingest", title: "采集入库", hint: "抓取资料并清洗入库", categories: ["knowledge"], keywords: ["采集", "入库", "source", "ingest", "web"] },
-    { id: "connect", title: "整理连接", hint: "做笔记、建索引、连知识", categories: ["knowledge"], keywords: ["整理", "笔记", "note", "link", "obsidian", "zotero"] },
-    { id: "produce", title: "产出复用", hint: "综述、报告与可复用产物", categories: ["knowledge", "writing"], keywords: ["产出", "综述", "artifact", "summary", "report"] }
+    { id: "ingest", title: "采集入库", hint: "抓取资料并清洗入库", categories: ["knowledge"], keywords: ["采集", "入库", "source", "ingest", "web"], output: "原始资料、元数据与入库记录", acceptance: "来源可追溯、去重完成、命名和目录规范" },
+    { id: "connect", title: "整理连接", hint: "做笔记、建索引、连知识", categories: ["knowledge"], keywords: ["整理", "笔记", "note", "link", "obsidian", "zotero"], output: "知识库索引、笔记与双向链接", acceptance: "主题结构清楚、关键概念有链接、无孤立条目" },
+    { id: "produce", title: "产出复用", hint: "综述、报告与可复用产物", categories: ["knowledge", "writing"], keywords: ["产出", "综述", "artifact", "summary", "report"], preferred: ["results-report", "obsidian-kb-artifacts"], output: "综述或报告与可复用产物", acceptance: "结论有出处、结构可复用、导出格式可用" }
   ],
   docs: [
-    { id: "plan", title: "结构规划", hint: "定结构、大纲与交付格式", categories: ["docs", "writing"], keywords: ["结构", "大纲", "outline", "spec"] },
-    { id: "build", title: "生成整理", hint: "文档、表格与归档整理", categories: ["docs"], keywords: ["文档", "表格", "excel", "pdf", "document", "spreadsheet"] },
-    { id: "check", title: "校对交付", hint: "校对、规范与最终验收", categories: ["docs", "writing"], keywords: ["校对", "规范", "output", "review", "验收"] }
+    { id: "plan", title: "结构规划", hint: "定结构、大纲与交付格式", categories: ["docs", "writing", "general"], keywords: ["结构", "大纲", "outline", "spec", "文档", "报告", "排版"], preferred: ["planning-with-files", "doc-coauthoring", "agent-output-spec"], avoid: ["latex-conference-template-organizer", "paper2patent", "writing-anti-ai", "sci-skills-manuscript-writing", "nature-writing", "paper-self-review"], output: "文档大纲、受众与格式规范", acceptance: "结构完整、范围明确、交付格式确定" },
+    { id: "build", title: "生成整理", hint: "文档、表格与归档整理", categories: ["docs"], keywords: ["文档", "表格", "excel", "pdf", "document", "spreadsheet", "整理", "报告", "归档"], preferred: ["doc-coauthoring", "agent-output-spec", "spreadsheets", "documents", "pdf"], avoid: ["latex-conference-template-organizer", "paper2patent", "writing-anti-ai", "sci-skills-manuscript-writing", "nature-writing", "paper-self-review", "review-response"], output: "文档或表格成品", acceptance: "内容齐全、样式统一、数据和引用准确" },
+    { id: "check", title: "校对交付", hint: "校对、规范与最终验收", categories: ["docs", "writing"], keywords: ["校对", "规范", "output", "review", "验收", "交付"], preferred: ["expression-skill", "agent-output-spec", "doc-coauthoring"], avoid: ["writing-anti-ai", "latex-conference-template-organizer", "paper2patent", "sci-skills-manuscript-writing", "nature-writing", "sci-skills-academic-polishing", "paper-self-review", "review-response", "ml-paper-writing"], output: "校对记录与最终交付包", acceptance: "错漏清零、命名规范、可打开且版本明确" }
   ],
   general: [
-    { id: "clarify", title: "澄清需求", hint: "先明确目标和约束", categories: ["general"], keywords: ["需求", "clarity", "plan", "grill"] },
-    { id: "execute", title: "执行任务", hint: "选择合适技能推进主线", categories: [], keywords: [] },
-    { id: "verify", title: "验证交付", hint: "检查结果并规范产出", categories: ["ops", "docs"], keywords: ["验证", "test", "output", "review", "交付"] }
+    { id: "clarify", title: "澄清需求", hint: "先明确目标和约束", categories: ["general", "ops"], keywords: ["需求", "clarity", "plan", "grill"], preferred: ["grill-me", "planning-with-files"], avoid: ["paper2patent", "latex-conference-template-organizer", "writing-anti-ai"], output: "目标、约束与验收清单", acceptance: "范围明确、关键决策有依据" },
+    { id: "execute", title: "执行任务", hint: "选择合适技能推进主线", categories: [], keywords: ["计划", "规划", "安排", "执行", "推进", "plan", "schedule"], preferred: ["orchestration", "planning-with-files"], avoid: ["paper2patent", "latex-conference-template-organizer", "writing-anti-ai", "sci-skills-manuscript-writing", "nature-writing", "paper-self-review", "ml-paper-writing", "review-response"], output: "任务产物与过程记录", acceptance: "产物满足目标、关键步骤可复现" },
+    { id: "verify", title: "验证交付", hint: "检查结果并规范产出", categories: ["ops", "docs"], keywords: ["验证", "test", "output", "review", "交付"], preferred: ["agent-output-spec", "verification-loop", "orchestration"], avoid: ["paper2patent", "latex-conference-template-organizer", "writing-anti-ai", "sci-skills-manuscript-writing", "nature-writing"], output: "验收记录与最终交付", acceptance: "结果可验证、风险已说明、文件完整" }
   ]
 };
 
 function pickTemplate(query: string): string {
   const q = query.toLowerCase();
-  if (/插件|代码|开发|调试|bug|plugin|api|git|测试|编程|重构|coding/.test(q)) return "coding";
+  if (/插件|代码|开发|调试|bug|plugin|api|git|测试|编程|重构|coding|web|page|site|frontend|backend|landing|deploy/.test(q)) return "coding";
   if (/ppt|演示|幻灯片|汇报|答辩|slide|presentation|deck/.test(q)) return "ppt";
-  if (/知识库|笔记|obsidian|zotero|文献管理|knowledge|vault/.test(q)) return "knowledge";
-  if (/论文|paper|manuscript|投稿|期刊|文献|research|审稿|patent|nsfc/.test(q)) return "paper";
-  if (/文档|表格|excel|pdf|报告|归档|整理|document|spreadsheet/.test(q)) return "docs";
+  if (/知识库|笔记|obsidian|zotero|文献管理|knowledge|vault|wiki|notes?/.test(q)) return "knowledge";
+  if (/论文|paper|manuscript|投稿|期刊|文献|research|审稿|patent|nsfc|nsf\b|grant|proposal|thesis|dissertation|journal|academic/.test(q)) return "paper";
+  if (/文档|表格|excel|pdf|报告|归档|整理|document|spreadsheet|doc\b|report|sheet/.test(q)) return "docs";
   return "general";
 }
 
@@ -498,37 +503,52 @@ export async function recommendSkills(query: string, limit = 8) {
   const used = new Set<string>();
   const chain = (STAGE_TEMPLATES[templateKey] ?? STAGE_TEMPLATES.general).map((stage) => {
     const scored = weighted.map((item) => {
-      const text = item.skill.name + " " + item.skill.badge + " " + item.skill.purposeZh;
+      const text = item.skill.name + " " + item.skill.purposeZh;
       let score = item.score * 0.6;
       if (stage.categories.includes(item.skill.category)) score += 2;
       score += keywordHits(text, stage.keywords) * 5;
-      const skillName = item.skill.name.toLowerCase();
-      if (stage.preferred?.some((name) => skillName === name.toLowerCase())) score += 40;
-      if (stage.avoid?.some((name) => skillName === name.toLowerCase())) score -= 40;
+      if (stage.avoid?.some((name) => item.skill.name.toLowerCase() === name.toLowerCase())) score -= 40;
       return { ...item, score };
     });
-    const inCategory = stage.categories.length
-      ? scored.filter((item) => stage.categories.includes(item.skill.category))
-      : scored;
-    const base = inCategory.length ? inCategory : scored;
-    const fresh = base.filter((item) => !used.has(item.skill.name));
-    const pool = [...(fresh.length ? fresh : base)].sort(
-      (a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name)
-    );
+    const preferredOrder = (stage.preferred ?? []).map((name) => name.toLowerCase());
+    const preferredPool = preferredOrder.length
+      ? scored.filter((item) => preferredOrder.includes(item.skill.name.toLowerCase()))
+      : [];
+    let pool: Array<(typeof scored)[number]>;
+    if (preferredPool.length) {
+      const rank = (item: (typeof scored)[number]) => preferredOrder.indexOf(item.skill.name.toLowerCase());
+      pool = [...preferredPool].sort((a, b) => rank(a) - rank(b));
+    } else {
+      const inCategory = stage.categories.length
+        ? scored.filter((item) => stage.categories.includes(item.skill.category))
+        : scored;
+      const base = inCategory.length ? inCategory : scored;
+      const fresh = base.filter((item) => !used.has(item.skill.name));
+      pool = [...(fresh.length ? fresh : base)].sort(
+        (a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name)
+      );
+    }
     const chosen = pool.slice(0, 2);
     for (const item of chosen) used.add(item.skill.name);
+    const primary = chosen[0]?.skill;
     return {
       id: stage.id,
       title: stage.title,
       hint: stage.hint,
-      skills: chosen.map((item) => ({
+      output: stage.output,
+      acceptance: stage.acceptance,
+      wake: primary
+        ? `现在进入「${stage.title}」阶段，请使用「${primary.badge}」(${primary.name})。目标：${stage.hint}；产出：${stage.output}；验收：${stage.acceptance}。`
+        : `现在进入「${stage.title}」阶段。目标：${stage.hint}；产出：${stage.output}；验收：${stage.acceptance}。`,
+      skills: chosen.map((item, skillIndex) => ({
         name: item.skill.name,
         badge: item.skill.badge,
         category: item.skill.category,
         categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
         purposeZh: item.skill.purposeZh,
         sources: item.skill.sources,
-        score: Math.round(item.score * 100) / 100
+        score: Math.round(item.score * 100) / 100,
+        role: skillIndex === 0 ? "primary" : "backup"
       }))
     };
   });
@@ -606,7 +626,7 @@ export function apply(ctx: any) {
     ctx.tools.register({
       name: "recommend_skills",
       description:
-        "Recommend locally installed agent skills for a user task or project. Scans dsh/codex/agents/cc-switch libraries, dedupes by skill name, ranks with bilingual BM25 plus category triggers, and groups the best skills into an ordered task chain (stages). Use it at the start of a multi-step task to decide which skills to invoke at each stage.",
+        "Recommend locally installed agent skills for a user task or project. Scans dsh/codex/agents/cc-switch libraries, dedupes by skill name, ranks with bilingual BM25 plus category triggers, and builds an ordered project map. Each stage includes primary and backup skills, a wake-up instruction, expected output, and acceptance criteria. Use it at the start of a multi-step task and again when the goal changes.",
       parameters: {
         type: "object",
         properties: {
@@ -628,12 +648,19 @@ export function apply(ctx: any) {
           const chain = Array.isArray(value?.chain) ? value.chain : [];
           if (chain.length) {
             const lines = chain.map((stage: any, index: number) => {
-              const skills = (stage.skills ?? [])
-                .map((skill: any) => skill.badge + " (" + skill.name + ")")
-                .join(" / ");
-              return String(index + 1) + ". " + stage.title + " — " + stage.hint + "\n   → " + skills;
+              const skills = Array.isArray(stage.skills) ? stage.skills : [];
+              const primary = skills.find((skill: any) => skill.role === "primary") ?? skills[0];
+              const backup = skills.find((skill: any) => skill.role === "backup") ?? skills[1];
+              const skillLine = (skill: any) => skill ? skill.badge + " (" + skill.name + ")" : "未匹配";
+              return (
+                String(index + 1) + ". " + stage.title + " — " + stage.hint +
+                "\n   主选: " + skillLine(primary) + " | 备选: " + skillLine(backup) +
+                "\n   产出: " + String(stage.output ?? "") +
+                "\n   验收: " + String(stage.acceptance ?? "") +
+                "\n   唤醒: " + String(stage.wake ?? "")
+              );
             });
-            return [{ type: "text", text: "skill-radar · 任务链路\n" + lines.join("\n") }];
+            return [{ type: "text", text: "skill-radar · 项目节点技能地图\n" + lines.join("\n") }];
           }
           const candidates = Array.isArray(value?.candidates) ? value.candidates : [];
           const lines = candidates.map(

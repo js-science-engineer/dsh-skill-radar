@@ -20,11 +20,24 @@ type ChainSkill = {
   purposeZh: string;
   sources: string[];
   score: number;
+  role: "primary" | "backup";
 };
 
-type ChainStage = { id: string; title: string; hint: string; skills: ChainSkill[] };
+type ChainStage = {
+  id: string;
+  title: string;
+  hint: string;
+  output: string;
+  acceptance: string;
+  wake: string;
+  skills: ChainSkill[];
+};
 
 type ChainData = { template: string; total: number; chain: ChainStage[]; candidates: ChainSkill[] };
+
+type StageEdit = { wake?: string; output?: string; acceptance?: string };
+
+const STORAGE_KEY = "dsh-skill-radar:project-map:v1";
 
 const SOURCE_LABEL: Record<string, string> = {
   dsh: "DSH",
@@ -110,10 +123,29 @@ const CSS = [
   ".sr-shead{display:flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;}",
   ".sr-step{width:17px;height:17px;border-radius:50%;background:var(--cb);color:var(--c);font-size:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700;}",
   ".sr-shint{font-size:10px;opacity:.48;margin:2px 0 5px 23px;}",
-  ".sr-skill{display:flex;align-items:center;gap:6px;padding:2px 0;min-width:0;}",
+  ".sr-skill{display:flex;align-items:center;gap:5px;padding:2px 0;min-width:0;}",
   ".sr-skill input{accent-color:var(--c);flex:none;margin:0;cursor:pointer;}",
+  ".sr-role{flex:none;font-size:8px;line-height:1.5;padding:0 4px;border-radius:4px;border:1px solid var(--sr-border);opacity:.55;}",
+  ".sr-role.is-main{color:var(--c);border-color:var(--c);background:var(--cb);opacity:.95;}",
   ".sr-spurpose{font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}",
-  ".sr-skill.is-done .sr-badge,.sr-skill.is-done .sr-spurpose{opacity:.35;text-decoration:line-through;}"
+  ".sr-skill.is-done .sr-badge,.sr-skill.is-done .sr-spurpose{opacity:.35;text-decoration:line-through;}",
+  ".sr-facts{display:grid;gap:2px;margin:5px 0 4px 23px;font-size:9.5px;line-height:1.45;}",
+  ".sr-facts b{display:inline-block;width:28px;color:var(--c);font-weight:600;opacity:.8;}",
+  ".sr-facts span{opacity:.64;}",
+  ".sr-wake{margin:4px 0 3px 23px;padding:5px 7px;border-radius:6px;background:var(--cb);font-size:9.5px;line-height:1.45;color:var(--c);}",
+  ".sr-wakehead{display:flex;align-items:center;gap:5px;margin-bottom:2px;font-weight:700;opacity:.9;}",
+  ".sr-mini{margin-left:auto;border:0;background:transparent;color:inherit;font-size:8.5px;padding:0 3px;cursor:pointer;opacity:.65;}",
+  ".sr-mini:hover{opacity:1;}",
+  ".sr-edit{margin:3px 0 0 23px;font-size:9px;opacity:.58;}",
+  ".sr-edit summary{cursor:pointer;user-select:none;color:var(--c);}",
+  ".sr-editgrid{display:grid;gap:4px;margin-top:5px;}",
+  ".sr-editgrid label{display:grid;gap:2px;}",
+  ".sr-editgrid textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:34px;border:1px solid var(--sr-border);border-radius:6px;background:rgba(148,163,184,.06);color:inherit;padding:4px 6px;font:inherit;line-height:1.4;outline:none;}",
+  ".sr-editgrid textarea:focus{border-color:var(--c);}",
+  ".sr-reset{justify-self:start;border:1px solid var(--sr-border);background:transparent;color:inherit;border-radius:5px;font-size:8.5px;padding:1px 5px;cursor:pointer;}",
+  ".sr-copyok{color:#34d399;font-size:9px;margin-left:5px;}",
+  ".sr-progress{color:var(--c);}",
+  ".sr-stage.is-done{border-color:var(--c);background:var(--cb);box-shadow:0 0 12px var(--cg);}"
 ].join("\n");
 
 function Row(props: { skill: Skill; cat?: Category; open: boolean; toggle: () => void }) {
@@ -175,6 +207,10 @@ export function SkillRadarPanel() {
   const [chainLoading, setChainLoading] = React.useState(false);
   const [chainError, setChainError] = React.useState("");
   const [checked, setChecked] = React.useState<Record<string, boolean>>({});
+  const [edits, setEdits] = React.useState<Record<string, StageEdit>>({});
+  const [chainTask, setChainTask] = React.useState("");
+  const [copied, setCopied] = React.useState("");
+  const copyTimer = React.useRef<number | null>(null);
 
   const load = React.useCallback(async () => {
     setError("");
@@ -195,6 +231,41 @@ export function SkillRadarPanel() {
     void load();
   }, [load]);
 
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved?.chain?.chain?.length) {
+        setChain(saved.chain as ChainData);
+        setChainTask(String(saved.task ?? ""));
+        setTask(String(saved.task ?? ""));
+        setChecked(saved.checked && typeof saved.checked === "object" ? saved.checked : {});
+        setEdits(saved.edits && typeof saved.edits === "object" ? saved.edits : {});
+        setMode("chain");
+      }
+    } catch {
+      // Ignore malformed or unavailable local storage.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !chain || !chainTask) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ task: chainTask, chain, checked, edits })
+      );
+    } catch {
+      // The panel still works when local storage is full or disabled.
+    }
+  }, [chain, chainTask, checked, edits]);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
   const runChain = React.useCallback(async () => {
     const q = task.trim();
     if (!q) return;
@@ -207,7 +278,12 @@ export function SkillRadarPanel() {
       if (!res.ok) throw new Error("HTTP " + res.status);
       const json: any = await res.json();
       if (!json?.ok) throw new Error(json?.error || "接口返回失败");
-      setChain(json.data as ChainData);
+      const data = json.data as ChainData;
+      setChain(data);
+      setChainTask(q);
+      setChecked({});
+      setEdits({});
+      setCopied("");
     } catch (err) {
       setChainError(String((err as Error)?.message ?? err));
     } finally {
@@ -215,16 +291,62 @@ export function SkillRadarPanel() {
     }
   }, [task]);
 
+  const copyText = React.useCallback(async (text: string) => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        throw new Error("clipboard unavailable");
+      }
+    } catch {
+      if (typeof document === "undefined") return;
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        area.remove();
+      }
+    }
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    setCopied("已复制");
+    copyTimer.current = window.setTimeout(() => setCopied(""), 1600);
+  }, []);
+
+  const stageValue = React.useCallback(
+    (stage: ChainStage, field: "wake" | "output" | "acceptance") =>
+      edits[stage.id]?.[field] ?? String(stage[field] ?? ""),
+    [edits]
+  );
+
+  const stageText = React.useCallback(
+    (stage: ChainStage, index: number) => {
+      const items = stage.skills.map((skill) => {
+        const key = stage.id + ":" + skill.name;
+        const role = skill.role === "primary" || (!skill.role && skill === stage.skills[0]) ? "主选" : "备选";
+        return "- [" + (checked[key] ? "x" : " ") + "] " + role + " " + skill.badge + " (" + skill.name + ")";
+      });
+      return (
+        index + 1 + ". " + stage.title + "\n" +
+        "   目标：" + stage.hint + "\n" +
+        items.join("\n") + "\n" +
+        "   唤醒：" + stageValue(stage, "wake") + "\n" +
+        "   产出：" + stageValue(stage, "output") + "\n" +
+        "   验收：" + stageValue(stage, "acceptance")
+      );
+    },
+    [checked, stageValue]
+  );
+
   const copyChain = React.useCallback(() => {
-    if (!chain || typeof navigator === "undefined" || !navigator.clipboard) return;
-    const text = chain.chain
-      .map((stage, index) => {
-        const items = stage.skills.map((skill) => "- " + skill.badge + " (" + skill.name + ")").join("\n");
-        return index + 1 + ". " + stage.title + "（" + stage.hint + "）\n" + items;
-      })
-      .join("\n\n");
-    void navigator.clipboard.writeText("技能雷达 · 任务链路\n\n" + text);
-  }, [chain]);
+    if (!chain) return;
+    const text = chain.chain.map((stage, index) => stageText(stage, index)).join("\n\n");
+    void copyText("技能雷达 · 项目节点技能地图\n\n" + text);
+  }, [chain, copyText, stageText]);
 
   const counts = React.useMemo(() => {
     const map: Record<string, number> = {};
@@ -345,6 +467,19 @@ export function SkillRadarPanel() {
     </>
   );
 
+  const progress = React.useMemo(() => {
+    if (!chain) return { done: 0, total: 0 };
+    let done = 0;
+    let total = 0;
+    for (const stage of chain.chain) {
+      for (const skill of stage.skills) {
+        total += 1;
+        if (checked[stage.id + ":" + skill.name]) done += 1;
+      }
+    }
+    return { done, total };
+  }, [chain, checked]);
+
   const chainView = (
     <>
       <div className="sr-task">
@@ -367,7 +502,7 @@ export function SkillRadarPanel() {
       <div className="sr-list">
         {!chain && !chainLoading ? (
           <div className="sr-empty">
-            输入项目目标，按阶段生成技能链。
+            输入项目目标，按阶段生成项目节点技能地图。
             <br />
             例如：写一篇 Nature 论文 / 做答辩 PPT / 开发并调试插件
           </div>
@@ -376,9 +511,11 @@ export function SkillRadarPanel() {
           <>
             <div className="sr-tpl">
               模板：{TEMPLATE_LABEL[chain.template] ?? chain.template} · 共 {chain.total} 个技能可选
+              <span className="sr-progress"> · 节点进度 {progress.done}/{progress.total}</span>
               <button className="sr-refresh" style={{ marginLeft: 8 }} onClick={copyChain}>
-                复制清单
+                复制地图
               </button>
+              {copied ? <span className="sr-copyok">{copied}</span> : null}
             </div>
             {chain.chain.map((stage, index) => {
               const color = catMap.get(stage.skills[0]?.category ?? "")?.color ?? "#818cf8";
@@ -387,16 +524,37 @@ export function SkillRadarPanel() {
                 "--cb": rgba(color, 0.14),
                 "--cg": rgba(color, 0.25)
               } as React.CSSProperties;
+              const wake = stageValue(stage, "wake");
+              const output = stageValue(stage, "output");
+              const acceptance = stageValue(stage, "acceptance");
+              const stageDone =
+                stage.skills.length > 0 &&
+                stage.skills.every((skill) => checked[stage.id + ":" + skill.name]);
+              const updateEdit = (field: keyof StageEdit, value: string) => {
+                setEdits((prev) => ({
+                  ...prev,
+                  [stage.id]: { ...prev[stage.id], [field]: value }
+                }));
+              };
               return (
-                <div className="sr-stage" key={stage.id} style={style}>
+                <div className={"sr-stage" + (stageDone ? " is-done" : "")} key={stage.id} style={style}>
                   <div className="sr-shead">
-                    <span className="sr-step">{index + 1}</span>
+                    <span className="sr-step">{stageDone ? "✓" : index + 1}</span>
                     <span>{stage.title}</span>
+                    <button
+                      className="sr-mini"
+                      style={{ marginLeft: "auto" }}
+                      onClick={() => void copyText(stageText(stage, index))}
+                      title="复制这个节点的完整说明"
+                    >
+                      复制节点
+                    </button>
                   </div>
                   <div className="sr-shint">{stage.hint}</div>
-                  {stage.skills.map((skill) => {
+                  {stage.skills.map((skill, skillIndex) => {
                     const key = stage.id + ":" + skill.name;
                     const done = Boolean(checked[key]);
+                    const role = skill.role ?? (skillIndex === 0 ? "primary" : "backup");
                     return (
                       <label key={key} className={"sr-skill" + (done ? " is-done" : "")}>
                         <input
@@ -406,6 +564,9 @@ export function SkillRadarPanel() {
                             setChecked((prev) => ({ ...prev, [key]: !prev[key] }))
                           }
                         />
+                        <span className={"sr-role" + (role === "primary" ? " is-main" : "")}>
+                          {role === "primary" ? "主选" : "备选"}
+                        </span>
                         <span className="sr-badge">{skill.badge}</span>
                         <span className="sr-spurpose" title={skill.purposeZh}>
                           {skill.purposeZh}
@@ -413,6 +574,48 @@ export function SkillRadarPanel() {
                       </label>
                     );
                   })}
+                  <div className="sr-facts">
+                    <div><b>产出</b><span>{output}</span></div>
+                    <div><b>验收</b><span>{acceptance}</span></div>
+                  </div>
+                  <div className="sr-wake">
+                    <div className="sr-wakehead">
+                      <span>唤醒语</span>
+                      <button className="sr-mini" onClick={() => void copyText(wake)}>
+                        复制
+                      </button>
+                    </div>
+                    {wake}
+                  </div>
+                  <details className="sr-edit">
+                    <summary>编辑节点</summary>
+                    <div className="sr-editgrid">
+                      <label>
+                        唤醒语
+                        <textarea rows={2} value={wake} onChange={(event) => updateEdit("wake", event.target.value)} />
+                      </label>
+                      <label>
+                        产出物
+                        <textarea rows={2} value={output} onChange={(event) => updateEdit("output", event.target.value)} />
+                      </label>
+                      <label>
+                        验收标准
+                        <textarea rows={2} value={acceptance} onChange={(event) => updateEdit("acceptance", event.target.value)} />
+                      </label>
+                      <button
+                        className="sr-reset"
+                        onClick={() =>
+                          setEdits((prev) => {
+                            const next = { ...prev };
+                            delete next[stage.id];
+                            return next;
+                          })
+                        }
+                      >
+                        恢复推荐内容
+                      </button>
+                    </div>
+                  </details>
                 </div>
               );
             })}
@@ -421,7 +624,6 @@ export function SkillRadarPanel() {
       </div>
     </>
   );
-
   return (
     <div className="sr-root">
       <style>{CSS}</style>
@@ -438,14 +640,14 @@ export function SkillRadarPanel() {
           技能库
         </button>
         <button className={"sr-tab" + (mode === "chain" ? " is-on" : "")} onClick={() => setMode("chain")}>
-          任务链路
+          节点地图
         </button>
       </div>
 
       {mode === "library" ? libraryView : chainView}
 
       <div className="sr-foot">
-        {mode === "library" ? "悬停查看大字用途 · 点击固定展开" : "勾选即本地清单 · 可复制给 agent"}
+        {mode === "library" ? "悬停查看大字用途 · 点击固定展开" : "自动保存在本机 · 勾选完成 · 可编辑并复制给 agent"}
       </div>
     </div>
   );
