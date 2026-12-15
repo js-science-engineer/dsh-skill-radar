@@ -13,4 +13,4 @@ Use `recommend_skills` at the start of a multi-step project when the useful inst
 4. If the goal or deliverable changes materially, call `recommend_skills` again instead of forcing the old chain.
 5. For a short single-step request, do not generate a chain. Use the obvious skill directly.
 
-The tool deduplicates skills from the local dsh, Codex, Agents, and cc-switch libraries. Skill names and paths in the result are authoritative for this machine; do not invent a skill that is absent from the result.
+The tool reads the live DSH skill catalog (including bundled and provider skills) plus the local dsh, Codex, Agents, and cc-switch libraries, then deduplicates by skill name. Skill names and paths in the result are authoritative for this machine; do not invent a skill that is absent from the result.

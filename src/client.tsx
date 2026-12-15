@@ -135,6 +135,7 @@ const CSS = [
   ".sr-path{margin-top:5px;font-family:ui-monospace,monospace;font-size:9px;opacity:.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
   ".sr-empty{padding:26px 8px;text-align:center;opacity:.5;font-size:12px;line-height:1.7;}",
   ".sr-err{margin:6px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-size:11px;line-height:1.5;word-break:break-all;}",
+  ".sr-note{margin:4px 0 6px;padding:6px 8px;border:1px dashed var(--sr-border);border-radius:6px;font-size:10px;line-height:1.5;opacity:.68;}",
   ".sr-foot{font-size:9.5px;opacity:.35;text-align:center;flex:none;}",
   ".sr-tpl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;margin:2px 0 6px;}",
   ".sr-tpl>span{opacity:.62;}",
@@ -715,7 +716,14 @@ export function SkillRadarPanel() {
 
       <div className="sr-list">
         {skills === null && !error ? <div className="sr-empty">正在扫描本地技能库…</div> : null}
-        {skills !== null && filtered.length === 0 && !error ? (
+        {skills !== null && (skills?.length ?? 0) === 0 && !error ? (
+          <div className="sr-empty">
+            还没有发现技能
+            <br />
+            在 DSH 安装技能后点右上角刷新；也会自动读取 DSH 原生技能目录。
+          </div>
+        ) : null}
+        {skills !== null && (skills?.length ?? 0) > 0 && filtered.length === 0 && !error ? (
           <div className="sr-empty">
             没有匹配的技能
             {query || active !== "all" ? (
@@ -850,6 +858,11 @@ export function SkillRadarPanel() {
                 </button>
               </span>
             </div>
+            {chain.total === 0 ? (
+              <div className="sr-note">
+                当前没有发现本地技能，已按通用阶段生成流程框架；可先复制提示词给 agent，安装技能后重新生成。
+              </div>
+            ) : null}
             {chain.chain.map((stage, index) => {
               const color = catMap.get(stage.skills[0]?.category ?? "")?.color ?? "#818cf8";
               const style = {

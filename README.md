@@ -14,7 +14,7 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 
 ### M1 · 技能雷达
 
-- 扫描 4 个本地技能来源：`~/.dsh/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.cc-switch/skills`
+- 合并 DSH 原生技能目录（`ctx.skills`）与 4 个本地技能来源：`~/.dsh/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.cc-switch/skills`
 - 按 `SKILL.md` frontmatter 的 `name` 去重，来源合并为元数据；同一分类内 dsh 可加载技能优先
 - 8 个领域分类与固定配色：设计演示 / 科研写作 / 科研分析 / 知识管理 / 文档办公 / 编程开发 / 系统运维 / 通用
 - 侧边栏「技能雷达」面板：搜索、分类筛选、行内彩色徽章；悬停或点击展开大号渐变艺术字标题 + 中文用途 + 来源
@@ -52,11 +52,25 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 ```bash
 npm install
 npm run build
-dsh plugin --profile web add "link:C:/Users/Lenovo/Documents/ChatGPT/skill-use-well"
+dsh plugin --profile web add .
 dsh web --no-open --port 4319
 ```
 
 构建会产出 `lib/index.js`（host）与 `lib/client.js`（client）。服务首次启动需要几十秒，并会在终端输出带 `token` 的访问地址。
+
+`npm pack` 会通过 `prepack` 自动重新构建，并把 `lib/`、`assets/`、`skills/`、`cordis.patch.yml` 一起打进发布包。
+
+## 安装（其他 DSH 用户）
+
+不需要安装 cc-switch 或 Codex；只装 DSH 时，插件会自动合并 DSH 原生技能目录。
+
+```bash
+dsh plugin --profile web add dsh-skill-radar
+# 本地 tarball 也可以直接安装
+dsh plugin --profile web add ./dsh-skill-radar-0.1.0.tgz
+```
+
+重启 `dsh web` 后，侧边栏会出现「技能雷达」。插件声明了 `engines.dsh`，DSH 会在安装和启动时校验兼容版本。
 
 ## API 验证
 

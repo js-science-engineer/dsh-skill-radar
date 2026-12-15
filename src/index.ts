@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 export interface SkillCategory {
@@ -45,7 +45,9 @@ const CATEGORY_RULES: Array<{ id: string; words: string[] }> = [
 const BADGES: Record<string, string> = {
   "agent-output-spec": "产出规范",
   "ai-image-prompts-skill": "出图提示",
+  "diagnose-windows-sandbox-acl": "Windows ACL",
   "disk-hygiene": "磁盘体检",
+  "dsh-badge": "DSH 徽章",
   "find-skills": "找技能",
   "find-skills-": "找技能",
   "grill-me": "拷问方案",
@@ -72,6 +74,12 @@ const BADGES: Record<string, string> = {
   "obsidian-literature-workflow": "文献工作流",
   "obsidian-project-kb-core": "项目知识库",
   "obsidian-source-ingestion": "资料入库",
+  "office": "Office 套件",
+  "office-docx": "Word 文档",
+  "office-pptx": "PPT 演示",
+  "office-xlsx": "Excel 表格",
+  "official-plugins": "官方插件",
+  "personalized-pages": "个性化页面",
   "mcp-integration": "MCP 接入",
   "bug-detective": "调试侦探",
   "code-review-excellence": "代码审查",
@@ -180,6 +188,14 @@ const PURPOSE_ZH: Record<string, string> = {
   "sci-skills-scientific-figures": "科研绘图与图注规范",
   "sci-skills-statistical-reporting": "规范报告统计结果",
   "sci-skills-web-data-acquisition": "从网页采集研究数据",
+  "office": "读写、转换和计算 Office 文件与 PDF",
+  "office-docx": "创建、读取、编辑并校验 Word 文档",
+  "office-pptx": "创建、读取、编辑并校验 PowerPoint 演示文稿",
+  "office-xlsx": "读取、创建、编辑并校验 Excel 工作簿",
+  "diagnose-windows-sandbox-acl": "诊断并修复 Windows 沙箱路径访问权限问题",
+  "dsh-badge": "在文档、PR 或合并请求中添加 dsh 徽章",
+  "official-plugins": "查询 DSH 官方可选插件与能力",
+  "personalized-pages": "规划当前应用内的页面、标签或小工具",
 };
 
 const SOURCES = [
@@ -188,6 +204,33 @@ const SOURCES = [
   { key: "agents", dir: () => join(homedir(), ".agents", "skills") },
   { key: "ccswitch", dir: () => join(homedir(), ".cc-switch", "skills") },
 ];
+
+interface NativeSkillSummary {
+  name?: string;
+  description?: string;
+  whenToUse?: string;
+  path?: string;
+  provider?: string;
+}
+
+let nativeSkillList: (() => Promise<NativeSkillSummary[]>) | null = null;
+
+function isInsideDir(file: string, dir: string): boolean {
+  const rel = relative(resolve(dir), resolve(file));
+  return Boolean(rel) && !rel.startsWith("..") && !isAbsolute(rel);
+}
+
+function sourceKeyForPath(filePath?: string): string {
+  if (!filePath) return "dsh";
+  for (const source of SOURCES) {
+    try {
+      if (isInsideDir(filePath, source.dir())) return source.key;
+    } catch {
+      // Ignore a source directory that cannot be resolved.
+    }
+  }
+  return "dsh";
+}
 
 async function readFrontmatter(file: string): Promise<Record<string, unknown>> {
   try {
@@ -272,10 +315,19 @@ const CATEGORY_OVERRIDES: Record<string, string> = {
   "disk-hygiene": "ops",
   "grill-me": "general",
   "grill-me-skill-main": "general",
+  "office": "docs",
+  "office-docx": "docs",
+  "office-pptx": "design",
+  "office-xlsx": "docs",
+  "diagnose-windows-sandbox-acl": "ops",
+  "dsh-badge": "docs",
+  "official-plugins": "ops",
+  "personalized-pages": "coding",
 };
 
-function badgeFor(name: string, category: string): string {
+function badgeFor(name: string, category: string, rawName?: string): string {
   if (BADGES[name]) return BADGES[name];
+  if (rawName && BADGES[rawName]) return BADGES[rawName];
   const cat = CATEGORIES.find((item) => item.id === category);
   const head = name.split("-")[0] || name;
   return cat ? cat.zh + "·" + head : head;
@@ -319,11 +371,51 @@ export async function collectSkills(): Promise<{ skills: SkillRecord[]; categori
       byName.set(key, {
         name: rawName,
         description,
-        badge: badgeFor(dir, category),
+        badge: badgeFor(dir, category, rawName),
         category,
         sources: [source.key],
         path: dirPath,
         purposeZh: purposeFor(dir, rawName, description, category),
+      });
+    }
+  }
+  if (nativeSkillList) {
+    let nativeSummaries: NativeSkillSummary[] = [];
+    try {
+      const list = await nativeSkillList();
+      if (Array.isArray(list)) nativeSummaries = list;
+    } catch {
+      nativeSummaries = [];
+    }
+    for (const summary of nativeSummaries) {
+      const name = typeof summary.name === "string" ? summary.name.trim() : "";
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const description = String(summary.description ?? summary.whenToUse ?? "")
+        .trim()
+        .replace(/\s+/g, " ");
+      const filePath = typeof summary.path === "string" ? summary.path : "";
+      const dir = filePath
+        ? basename(filePath) === "SKILL.md"
+          ? basename(dirname(filePath))
+          : basename(filePath)
+        : name;
+      const sourceKey = sourceKeyForPath(filePath);
+      const existing = byName.get(key);
+      if (existing) {
+        if (!existing.sources.includes(sourceKey)) existing.sources.push(sourceKey);
+        if (!existing.description && description) existing.description = description;
+        continue;
+      }
+      const category = classify(dir, description);
+      byName.set(key, {
+        name,
+        description,
+        badge: badgeFor(dir, category, name),
+        category,
+        sources: [sourceKey],
+        path: filePath || "dsh:" + name,
+        purposeZh: purposeFor(dir, name, description, category),
       });
     }
   }
@@ -522,7 +614,11 @@ export async function recommendSkills(query: string, limit = 8) {
       const inCategory = stage.categories.length
         ? scored.filter((item) => stage.categories.includes(item.skill.category))
         : scored;
-      const base = inCategory.length ? inCategory : scored;
+      const base = inCategory.length
+        ? inCategory
+        : stage.categories.length
+          ? scored.filter((item) => item.score >= 1)
+          : scored;
       const fresh = base.filter((item) => !used.has(item.skill.name));
       pool = [...(fresh.length ? fresh : base)].sort(
         (a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name)
@@ -620,13 +716,39 @@ function registerRoutes(ctx: any) {
   });
 }
 
+function registerNativeSkills(ctx: any) {
+  if (typeof ctx.inject !== "function") return;
+  ctx.inject(["skills"], (skillsCtx: any) => {
+    const registry =
+      skillsCtx.skills ??
+      (typeof skillsCtx.get === "function" ? skillsCtx.get("skills") : undefined);
+    if (!registry || typeof registry.list !== "function") return;
+    const register = () => {
+      const provider = async (): Promise<NativeSkillSummary[]> => {
+        const list = await registry.list();
+        return Array.isArray(list) ? list : [];
+      };
+      nativeSkillList = provider;
+      return () => {
+        if (nativeSkillList === provider) nativeSkillList = null;
+      };
+    };
+    if (typeof skillsCtx.effect === "function") {
+      skillsCtx.effect(register, "skill-radar native skill catalog");
+    } else {
+      register();
+    }
+  });
+}
+
 export function apply(ctx: any) {
+  registerNativeSkills(ctx);
   registerRoutes(ctx);
   const registerTool = () =>
     ctx.tools.register({
       name: "recommend_skills",
       description:
-        "Recommend locally installed agent skills for a user task or project. Scans dsh/codex/agents/cc-switch libraries, dedupes by skill name, ranks with bilingual BM25 plus category triggers, and builds an ordered project map. Each stage includes primary and backup skills, a wake-up instruction, expected output, and acceptance criteria. Use it at the start of a multi-step task and again when the goal changes.",
+        "Recommend locally installed agent skills for a user task or project. Reads the live DSH skill catalog plus dsh/codex/agents/cc-switch libraries, dedupes by skill name, ranks with bilingual BM25 plus category triggers, and builds an ordered project map. Each stage includes primary and backup skills, a wake-up instruction, expected output, and acceptance criteria. Use it at the start of a multi-step task and again when the goal changes.",
       parameters: {
         type: "object",
         properties: {
