@@ -2,7 +2,7 @@
 
 DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐分阶段技能链路。
 
-> 状态：**M2.5 已完成**（多源扫描去重 + 中文用途徽章 + BM25 检索 + 项目节点技能地图）
+> 状态：**M3 已完成**（候选池内替换节点技能，替换结果本地保存；LLM 精修与多项目地图规划中）
 
 ## 痛点
 
@@ -28,6 +28,7 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 - 面板新增「技能库 / 节点地图」双模式：输入项目目标即可按阶段查看主选与备选技能
 - 每个节点包含主选/备选技能、唤醒语、产出物和验收标准
 - 节点内容可在面板内编辑，恢复推荐内容；项目和勾选状态自动保存在本机
+- 每个节点的主选/备选技能可从候选池或全量技能库中一键「替换」，替换结果随项目一起保存在本机，可随时恢复推荐内容
 - 支持勾选完成、复制单个节点或复制完整 Markdown 地图给 agent
 - `recommend_skills` 工具返回 `chain` 项目地图，工具结果包含每个节点的完整说明
 - Host API：`GET /api/skill-radar/recommend?q=<任务描述>&limit=12`
@@ -41,7 +42,8 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 | M1 | 多源技能清单去重 + 领域色徽章 + hover 大号艺术字 + 中文用途 | ✅ |
 | M2 | 双语本地检索（BM25）+ 任务阶段链路 + 会话 checklist | ✅ |
 | M2.5 | 可编辑项目节点技能地图（主选/备选、唤醒语、产出物、验收标准、本地保存） | ✅ |
-| M3 | LLM 精修技能标签与节点建议；支持从候选池替换节点技能、多项目地图 | ⬜ |
+| M3 | 候选池替换节点技能（含全库搜索、本地保存、恢复推荐） | ✅ |
+| M4 | LLM 精修技能标签与节点建议；多项目技能地图管理 | ⬜ |
 
 ## 本地开发
 
@@ -67,7 +69,7 @@ curl -b cookies.txt "http://127.0.0.1:4319/api/skill-radar/recommend?q=nature%20
 ## 结构
 
 - `src/index.ts` — host 插件：扫描/去重/分类/中文用途、BM25、阶段模板、`recommend_skills` 工具与 API 路由
-- `src/client.tsx` — client 插件：`sidebar.panellist` 技能库与任务链路面板
+- `src/client.tsx` — client 插件：`sidebar.panellist` 图标入口 + `main` 主面板（技能库 / 节点地图）
 - `skills/skill-radar/SKILL.md` — 随包技能说明，指导 agent 在多步任务中使用推荐链路
 - `scripts/build.mjs` — esbuild 构建脚本
 - `cordis.patch.yml` — bundle 挂载入口

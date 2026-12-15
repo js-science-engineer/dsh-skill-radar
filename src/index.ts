@@ -553,7 +553,7 @@ export async function recommendSkills(query: string, limit = 8) {
     };
   });
 
-  return { stage: "m2", template: templateKey, total: skills.length, chain, candidates };
+  return { stage: "m3", template: templateKey, total: skills.length, chain, candidates };
 }
 
 export const name = "dsh-skill-radar";

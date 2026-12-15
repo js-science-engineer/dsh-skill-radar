@@ -72,7 +72,7 @@ function mixWhite(hex: string, ratio: number): string {
 }
 
 const CSS = [
-  ".sr-root{display:flex;flex-direction:column;gap:8px;height:100%;box-sizing:border-box;padding:13px 11px 9px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:12px;color:inherit;--sr-border:rgba(148,163,184,.22);}",
+  ".sr-root{display:flex;flex-direction:column;gap:8px;height:100%;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden;padding:13px 11px 9px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:12px;color:inherit;--sr-border:rgba(148,163,184,.22);}",
   ".sr-head{display:flex;align-items:center;gap:7px;}",
   ".sr-title{font-size:17px;font-weight:800;letter-spacing:.6px;background:linear-gradient(92deg,#22d3ee,#818cf8 45%,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent;}",
   ".sr-count{font-size:10px;padding:1px 8px;border-radius:999px;border:1px solid rgba(129,140,248,.5);color:#a5b4fc;white-space:nowrap;}",
@@ -85,7 +85,8 @@ const CSS = [
   ".sr-search input,.sr-task input{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1px solid var(--sr-border);background:rgba(148,163,184,.07);color:inherit;font-size:12px;outline:none;transition:border-color .15s;}",
   ".sr-search input::placeholder,.sr-task input::placeholder{opacity:.4;}",
   ".sr-search input:focus,.sr-task input:focus{border-color:rgba(34,211,238,.6);}",
-  ".sr-task{display:flex;gap:6px;}",
+  ".sr-task{display:flex;gap:6px;min-width:0;max-width:100%;}",
+  ".sr-task input{flex:1;width:auto;min-width:0;}",
   ".sr-task button{flex:none;border:1px solid rgba(129,140,248,.55);background:rgba(129,140,248,.16);color:#c7d2fe;border-radius:9px;font-size:11px;padding:0 10px;cursor:pointer;}",
   ".sr-task button:hover{background:rgba(129,140,248,.26);}",
   ".sr-task button:disabled{opacity:.4;cursor:default;}",
@@ -93,7 +94,7 @@ const CSS = [
   ".sr-chip{cursor:pointer;user-select:none;border-radius:999px;padding:2px 8px;font-size:10.5px;line-height:1.5;border:1px solid var(--sr-border);background:transparent;color:inherit;opacity:.72;transition:all .15s;}",
   ".sr-chip:hover{opacity:1;}",
   ".sr-chip.is-on{opacity:1;border-color:var(--c,#818cf8);background:var(--cb,rgba(129,140,248,.14));color:var(--c,#818cf8);box-shadow:0 0 10px var(--cg,rgba(129,140,248,.18));}",
-  ".sr-list{flex:1;overflow-y:auto;overflow-x:hidden;padding-right:3px;margin-right:-3px;}",
+  ".sr-list{flex:1;min-width:0;max-width:100%;overflow-y:auto;overflow-x:hidden;padding-right:3px;margin-right:-3px;}",
   ".sr-list::-webkit-scrollbar{width:6px;}",
   ".sr-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.25);border-radius:3px;}",
   ".sr-group{margin-bottom:10px;}",
@@ -143,6 +144,21 @@ const CSS = [
   ".sr-editgrid textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:34px;border:1px solid var(--sr-border);border-radius:6px;background:rgba(148,163,184,.06);color:inherit;padding:4px 6px;font:inherit;line-height:1.4;outline:none;}",
   ".sr-editgrid textarea:focus{border-color:var(--c);}",
   ".sr-reset{justify-self:start;border:1px solid var(--sr-border);background:transparent;color:inherit;border-radius:5px;font-size:8.5px;padding:1px 5px;cursor:pointer;}",
+  ".sr-skillrow{display:flex;align-items:center;gap:4px;}",
+  ".sr-skillrow .sr-skill{flex:1;min-width:0;}",
+  ".sr-swap{flex:none;border:1px solid var(--sr-border);background:transparent;color:inherit;border-radius:5px;font-size:8.5px;padding:0 5px;cursor:pointer;opacity:.45;}",
+  ".sr-swap:hover,.sr-swap.is-on{opacity:1;border-color:var(--c);color:var(--c);}",
+  ".sr-picker{margin:4px 0 2px 23px;border:1px dashed var(--sr-border);border-radius:7px;padding:5px;}",
+  ".sr-picker input{width:100%;box-sizing:border-box;padding:4px 7px;border-radius:6px;border:1px solid var(--sr-border);background:rgba(148,163,184,.06);color:inherit;font:inherit;font-size:10px;outline:none;}",
+  ".sr-picker input:focus{border-color:var(--c);}",
+  ".sr-picklist{max-height:170px;overflow:auto;margin:4px 0;display:grid;gap:2px;}",
+  ".sr-pickopt{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'badge name hint' 'purpose purpose purpose';gap:1px 5px;text-align:left;border:0;background:transparent;color:inherit;padding:3px 4px;border-radius:5px;cursor:pointer;font:inherit;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;}",
+  ".sr-pickopt:hover{background:rgba(148,163,184,.12);}",
+  ".sr-pickbadge{grid-area:badge;font-size:8.5px;font-weight:700;padding:0 5px;border:1px solid;border-radius:4px;white-space:nowrap;}",
+  ".sr-pickname{grid-area:name;font-family:ui-monospace,Consolas,monospace;font-size:9px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".sr-pickhint{grid-area:hint;font-size:8px;color:#34d399;white-space:nowrap;}",
+  ".sr-pickpurpose{grid-area:purpose;font-size:9px;opacity:.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".sr-pickempty{padding:8px 4px;text-align:center;font-size:9.5px;opacity:.45;}",
   ".sr-copyok{color:#34d399;font-size:9px;margin-left:5px;}",
   ".sr-progress{color:var(--c);}",
   ".sr-stage.is-done{border-color:var(--c);background:var(--cb);box-shadow:0 0 12px var(--cg);}"
@@ -210,6 +226,9 @@ export function SkillRadarPanel() {
   const [edits, setEdits] = React.useState<Record<string, StageEdit>>({});
   const [chainTask, setChainTask] = React.useState("");
   const [copied, setCopied] = React.useState("");
+  const [baseChain, setBaseChain] = React.useState<ChainData | null>(null);
+  const [picker, setPicker] = React.useState<{ stageId: string; index: number } | null>(null);
+  const [pickerQuery, setPickerQuery] = React.useState("");
   const copyTimer = React.useRef<number | null>(null);
 
   const load = React.useCallback(async () => {
@@ -241,6 +260,7 @@ export function SkillRadarPanel() {
         setTask(String(saved.task ?? ""));
         setChecked(saved.checked && typeof saved.checked === "object" ? saved.checked : {});
         setEdits(saved.edits && typeof saved.edits === "object" ? saved.edits : {});
+        setBaseChain(saved.base?.chain?.length ? (saved.base as ChainData) : (saved.chain as ChainData));
         setMode("chain");
       }
     } catch {
@@ -253,12 +273,12 @@ export function SkillRadarPanel() {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ task: chainTask, chain, checked, edits })
+        JSON.stringify({ task: chainTask, chain, base: baseChain, checked, edits })
       );
     } catch {
       // The panel still works when local storage is full or disabled.
     }
-  }, [chain, chainTask, checked, edits]);
+  }, [chain, chainTask, baseChain, checked, edits]);
 
   React.useEffect(() => {
     return () => {
@@ -280,6 +300,7 @@ export function SkillRadarPanel() {
       if (!json?.ok) throw new Error(json?.error || "接口返回失败");
       const data = json.data as ChainData;
       setChain(data);
+      setBaseChain(data);
       setChainTask(q);
       setChecked({});
       setEdits({});
@@ -323,6 +344,64 @@ export function SkillRadarPanel() {
     [edits]
   );
 
+  const replaceSkill = React.useCallback(
+    (
+      stageId: string,
+      index: number,
+      skill: { name: string; badge: string; category: string; sources: string[]; purposeZh: string }
+    ) => {
+      setChain((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          chain: prev.chain.map((stage) => {
+            if (stage.id !== stageId) return stage;
+            const skills = stage.skills.map((item, i) =>
+              i === index
+                ? {
+                    name: skill.name,
+                    badge: skill.badge,
+                    category: skill.category,
+                    categoryZh: categories.find((cat) => cat.id === skill.category)?.zh ?? skill.category,
+                    purposeZh: skill.purposeZh,
+                    sources: skill.sources,
+                    score: 0,
+                    role: item.role ?? (i === 0 ? "primary" : "backup")
+                  }
+                : item
+            );
+            const edit = edits[stageId];
+            const head = skills[0];
+            const wake = edit?.wake
+              ? edit.wake
+              : "现在进入「" + stage.title + "」阶段，请使用「" + head.badge + "」(" + head.name + ")。目标：" +
+                stage.hint + "；产出：" + (edit?.output ?? stage.output) + "；验收：" + (edit?.acceptance ?? stage.acceptance) + "。";
+            return { ...stage, skills, wake };
+          })
+        };
+      });
+      setPicker(null);
+      setPickerQuery("");
+    },
+    [categories, edits]
+  );
+
+  const resetStage = React.useCallback(
+    (stageId: string) => {
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[stageId];
+        return next;
+      });
+      setChain((prev) => {
+        const original = baseChain?.chain.find((stage) => stage.id === stageId);
+        if (!prev || !original) return prev;
+        return { ...prev, chain: prev.chain.map((stage) => (stage.id === stageId ? original : stage)) };
+      });
+    },
+    [baseChain]
+  );
+
   const stageText = React.useCallback(
     (stage: ChainStage, index: number) => {
       const items = stage.skills.map((skill) => {
@@ -355,6 +434,43 @@ export function SkillRadarPanel() {
   }, [skills]);
 
   const catMap = React.useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const pickerPool = React.useMemo(() => {
+    const stage = picker && chain ? chain.chain.find((item) => item.id === picker.stageId) : undefined;
+    if (!stage) return [];
+    const skip = new Set(stage.skills.map((item) => item.name.toLowerCase()));
+    const q = pickerQuery.trim().toLowerCase();
+    const seen = new Set<string>();
+    const list: Array<{
+      name: string;
+      badge: string;
+      purposeZh: string;
+      category: string;
+      sources: string[];
+      color: string;
+      candidate: boolean;
+    }> = [];
+    const push = (
+      item: { name: string; badge: string; purposeZh: string; category: string; sources: string[] },
+      description: string,
+      candidate: boolean
+    ) => {
+      const key = item.name.toLowerCase();
+      if (seen.has(key) || skip.has(key)) return;
+      const hit =
+        !q ||
+        key.includes(q) ||
+        item.badge.toLowerCase().includes(q) ||
+        item.purposeZh.toLowerCase().includes(q) ||
+        description.toLowerCase().includes(q);
+      if (!hit) return;
+      seen.add(key);
+      list.push({ ...item, color: catMap.get(item.category)?.color ?? "#818cf8", candidate });
+    };
+    for (const item of chain?.candidates ?? []) push(item, "", true);
+    for (const item of skills ?? []) push(item, item.description, false);
+    return list.slice(0, 80);
+  }, [picker, chain, skills, pickerQuery, catMap]);
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -555,25 +671,72 @@ export function SkillRadarPanel() {
                     const key = stage.id + ":" + skill.name;
                     const done = Boolean(checked[key]);
                     const role = skill.role ?? (skillIndex === 0 ? "primary" : "backup");
+                    const pickerOpen = picker?.stageId === stage.id && picker.index === skillIndex;
                     return (
-                      <label key={key} className={"sr-skill" + (done ? " is-done" : "")}>
-                        <input
-                          type="checkbox"
-                          checked={done}
-                          onChange={() =>
-                            setChecked((prev) => ({ ...prev, [key]: !prev[key] }))
-                          }
-                        />
-                        <span className={"sr-role" + (role === "primary" ? " is-main" : "")}>
-                          {role === "primary" ? "主选" : "备选"}
-                        </span>
-                        <span className="sr-badge">{skill.badge}</span>
-                        <span className="sr-spurpose" title={skill.purposeZh}>
-                          {skill.purposeZh}
-                        </span>
-                      </label>
+                      <div className="sr-skillrow" key={key}>
+                        <label className={"sr-skill" + (done ? " is-done" : "")}>
+                          <input
+                            type="checkbox"
+                            checked={done}
+                            onChange={() =>
+                              setChecked((prev) => ({ ...prev, [key]: !prev[key] }))
+                            }
+                          />
+                          <span className={"sr-role" + (role === "primary" ? " is-main" : "")}>
+                            {role === "primary" ? "主选" : "备选"}
+                          </span>
+                          <span className="sr-badge">{skill.badge}</span>
+                          <span className="sr-spurpose" title={skill.purposeZh}>
+                            {skill.purposeZh}
+                          </span>
+                        </label>
+                        <button
+                          className={"sr-swap" + (pickerOpen ? " is-on" : "")}
+                          title="从候选池替换这个技能"
+                          onClick={() => {
+                            if (pickerOpen) {
+                              setPicker(null);
+                            } else {
+                              setPicker({ stageId: stage.id, index: skillIndex });
+                              setPickerQuery("");
+                            }
+                          }}
+                        >
+                          替换
+                        </button>
+                      </div>
                     );
                   })}
+                  {picker?.stageId === stage.id ? (
+                    <div className="sr-picker">
+                      <input
+                        value={pickerQuery}
+                        onChange={(event) => setPickerQuery(event.target.value)}
+                        placeholder="搜索技能名 / 徽章 / 用途"
+                        spellCheck={false}
+                      />
+                      <div className="sr-picklist">
+                        {pickerPool.map((option) => (
+                          <button
+                            key={option.name}
+                            className="sr-pickopt"
+                            onClick={() => replaceSkill(stage.id, picker.index, option)}
+                          >
+                            <span className="sr-pickbadge" style={{ color: option.color, borderColor: option.color }}>
+                              {option.badge}
+                            </span>
+                            <span className="sr-pickname">{option.name}</span>
+                            <span className="sr-pickhint">{option.candidate ? "推荐候选" : ""}</span>
+                            <span className="sr-pickpurpose">{option.purposeZh}</span>
+                          </button>
+                        ))}
+                        {pickerPool.length === 0 ? <div className="sr-pickempty">没有匹配的技能</div> : null}
+                      </div>
+                      <button className="sr-reset" onClick={() => setPicker(null)}>
+                        取消
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="sr-facts">
                     <div><b>产出</b><span>{output}</span></div>
                     <div><b>验收</b><span>{acceptance}</span></div>
@@ -602,16 +765,7 @@ export function SkillRadarPanel() {
                         验收标准
                         <textarea rows={2} value={acceptance} onChange={(event) => updateEdit("acceptance", event.target.value)} />
                       </label>
-                      <button
-                        className="sr-reset"
-                        onClick={() =>
-                          setEdits((prev) => {
-                            const next = { ...prev };
-                            delete next[stage.id];
-                            return next;
-                          })
-                        }
-                      >
+                      <button className="sr-reset" onClick={() => resetStage(stage.id)}>
                         恢复推荐内容
                       </button>
                     </div>
@@ -656,19 +810,54 @@ export function SkillRadarPanel() {
 export const name = "dsh-skill-radar-client";
 export const inject = ["slots"];
 
+export function SkillRadarIcon({ size = 16, active = false }: { size?: number; active?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ opacity: active ? 1 : 0.78 }}
+    >
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="1.4" opacity=".5" />
+      <path d="M12 12 18.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="16.2" cy="7.8" r="1.7" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function apply(ctx: any) {
-  const register = () =>
-    ctx.slots.register(
-      {
-        name: "sidebar.panellist",
-        id: "skill-radar",
-        order: 900,
-        label: () => "技能雷达"
-      },
-      SkillRadarPanel
+  const registerMain = () =>
+    ctx.slots.inject("main", () =>
+      ctx.slots.register({ name: "main", key: "skill-radar" }, SkillRadarPanel)
     );
+  const registerEntry = () =>
+    ctx.slots.inject("sidebar.panellist", () =>
+      ctx.slots.register(
+        {
+          name: "sidebar.panellist",
+          id: "skill-radar",
+          order: 900,
+          label: () => "技能雷达"
+        },
+        SkillRadarIcon
+      )
+    );
+
+  const register = () => {
+    const disposeMain = registerMain();
+    const disposeEntry = registerEntry();
+    return () => {
+      disposeEntry?.();
+      disposeMain?.();
+    };
+  };
+
   if (typeof ctx.effect === "function") {
-    ctx.effect(register, "skill-radar sidebar panel");
+    ctx.effect(register, "skill-radar main panel and sidebar entry");
   } else {
     register();
   }
