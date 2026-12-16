@@ -1,5 +1,8 @@
 # dsh-skill-radar
 
+[![CI](https://github.com/js-science-engineer/dsh-skill-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/js-science-engineer/dsh-skill-radar/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐分阶段技能链路。
 
 > 状态：**M3 已完成**（候选池内替换节点技能，替换结果本地保存；LLM 精修与多项目地图规划中）
@@ -64,13 +67,32 @@ dsh web --no-open --port 4319
 
 不需要安装 cc-switch 或 Codex；只装 DSH 时，插件会自动合并 DSH 原生技能目录。
 
+### 方式一：DSH 插件索引（推荐）
+
+在 DSH 的「插件 → 实验性插件」中启用「自定义插件索引」，打开「发现」→「添加索引源」，填入：
+
+```text
+https://js-science-engineer.github.io/dsh-skill-radar/index.json
+```
+
+然后搜索「技能雷达」并安装。
+
+### 方式二：GitHub 直接安装
+
 ```bash
-dsh plugin --profile web add dsh-skill-radar
-# 本地 tarball 也可以直接安装
+dsh plugin --profile web add github:js-science-engineer/dsh-skill-radar
+```
+
+### 方式三：本地 tarball
+
+```bash
+npm pack
 dsh plugin --profile web add ./dsh-skill-radar-0.1.0.tgz
 ```
 
 重启 `dsh web` 后，侧边栏会出现「技能雷达」。插件声明了 `engines.dsh`，DSH 会在安装和启动时校验兼容版本。
+
+仓库已内置 `lib/` 构建产物，从 GitHub 或插件索引安装时不需要本地编译或运行构建脚本。
 
 ## API 验证
 
@@ -89,6 +111,8 @@ curl -b cookies.txt "http://127.0.0.1:4319/api/skill-radar/recommend?q=nature%20
 - `skills/skill-radar/SKILL.md` — 随包技能说明，指导 agent 在多步任务中使用推荐链路
 - `scripts/build.mjs` — esbuild 构建脚本
 - `cordis.patch.yml` — bundle 挂载入口
+- `market/index.json` — DSH 自定义插件索引，部署在 GitHub Pages
+- `.github/workflows/` — CI 与插件索引 Pages 部署
 - `草稿/ref/` — 参考实现（仅学习，不入库）
 
 ## License

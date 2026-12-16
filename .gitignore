@@ -1,3 +1,5 @@
 node_modules/
 草稿/
 *.part
+*.tgz
+.plugin-market/

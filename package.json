@@ -13,6 +13,15 @@
     "skill-radar",
     "workflow"
   ],
+  "author": "js-science-engineer",
+  "homepage": "https://github.com/js-science-engineer/dsh-skill-radar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/js-science-engineer/dsh-skill-radar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/js-science-engineer/dsh-skill-radar/issues"
+  },
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
