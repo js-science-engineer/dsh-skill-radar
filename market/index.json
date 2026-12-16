@@ -89,7 +89,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/js-science-engineer/dsh-skill-radar",
-            "commit": "a5e927786e282a10f3ca0a8701e097ef57a112ad"
+            "commit": "35faf37f618f5ae99e9f14bc6dfa46282a84ce59"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5 <0.3.0"
