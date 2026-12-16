@@ -38,6 +38,8 @@ Or install from GitHub:
 dsh plugin --profile web add "git+https://github.com/js-science-engineer/dsh-skill-radar.git"
 ```
 
+Or download the packaged tarball: [dsh-skill-radar-0.2.0.tgz](https://js-science-engineer.github.io/dsh-skill-radar/downloads/dsh-skill-radar-0.2.0.tgz) and run `dsh plugin --profile web add ./dsh-skill-radar-0.2.0.tgz`.
+
 ### Claude Code
 
 From GitHub as a Claude Code plugin marketplace:
@@ -75,7 +77,9 @@ The same folder also works under `~/.agents/skills/skill-radar`. Restart or relo
 
 ### VS Code family (Cline, Roo Code, Kilo Code, Cursor, Windsurf, Copilot)
 
-Build the extension:
+Download the packaged extension: [skill-radar-0.2.0.vsix](https://js-science-engineer.github.io/dsh-skill-radar/downloads/skill-radar-0.2.0.vsix). In the host, open **Extensions → `...` → Install from VSIX** and choose the file.
+
+Or build the extension:
 
 ```bash
 npm run build

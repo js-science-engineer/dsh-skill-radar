@@ -83,12 +83,15 @@ https://js-science-engineer.github.io/dsh-skill-radar/index.json
 dsh plugin --profile web add "git+https://github.com/js-science-engineer/dsh-skill-radar.git"
 ```
 
-### 方式三：本地 tarball
+### 方式三：直接下载 tarball
+
+[下载 dsh-skill-radar-0.2.0.tgz](https://js-science-engineer.github.io/dsh-skill-radar/downloads/dsh-skill-radar-0.2.0.tgz)，然后：
 
 ```bash
-npm pack
 dsh plugin --profile web add ./dsh-skill-radar-0.2.0.tgz
 ```
+
+也可以在仓库内运行 `npm pack` 自行打包。
 
 重启 `dsh web` 后，侧边栏会出现「技能雷达」。插件声明了 `engines.dsh`，DSH 会在安装和启动时校验兼容版本。
 
@@ -101,7 +104,7 @@ dsh plugin --profile web add ./dsh-skill-radar-0.2.0.tgz
 - 通用 CLI：`node skills/skill-radar/skill-radar.mjs list|search|recommend|prompt|checklist|copy`，可被 Claude Code、Codex、OpenCode、Goose、Aider、Gemini CLI 等直接调用
 - Claude Code：`.claude-plugin/plugin.json` + `commands/skill-radar.md`，技能目录自带 `skill-radar.mjs`
 - Codex：把自包含的 `skills/skill-radar` 复制到 `~/.codex/skills/skill-radar` 或 `~/.agents/skills/skill-radar`
-- VS Code 系（Cline / Roo Code / Kilo Code / Cursor / Windsurf / Copilot）：统一扩展位于 `adapters/vscode/`，构建产物为 `adapters/vscode/dist/extension.js`
+- VS Code 系（Cline / Roo Code / Kilo Code / Cursor / Windsurf / Copilot）：直接下载 [skill-radar-0.2.0.vsix](https://js-science-engineer.github.io/dsh-skill-radar/downloads/skill-radar-0.2.0.vsix) 安装；源码位于 `adapters/vscode/`
 
 完整矩阵、各宿主安装命令和打包方式见 [docs/adapters.md](docs/adapters.md)。
 
