@@ -1,0 +1,31 @@
+{
+  "name": "dsh-skill-radar",
+  "owner": {
+    "name": "js-science-engineer"
+  },
+  "metadata": {
+    "description": "Skill Radar plugins for agent workflows",
+    "version": "0.2.0"
+  },
+  "plugins": [
+    {
+      "name": "skill-radar",
+      "source": "./",
+      "description": "Colorful skill badges, copy-ready wake prompts, and staged skill maps for installed agent skills.",
+      "version": "0.2.0",
+      "author": {
+        "name": "js-science-engineer"
+      },
+      "homepage": "https://github.com/js-science-engineer/dsh-skill-radar#readme",
+      "repository": "https://github.com/js-science-engineer/dsh-skill-radar",
+      "license": "MIT",
+      "keywords": [
+        "skills",
+        "agent",
+        "skill-radar",
+        "claude-code",
+        "workflow"
+      ]
+    }
+  ]
+}

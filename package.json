@@ -1,16 +1,22 @@
 {
   "name": "dsh-skill-radar",
-  "version": "0.1.0",
-  "description": "DSH Skill Radar — colorful skill badges, task-to-skill recommendations and per-node skill maps for DeepSeek Harness",
+  "version": "0.2.0",
+  "description": "Skill Radar — colorful skill badges, copy-ready wake prompts and staged skill maps for DeepSeek Harness, Claude Code, Codex and VS Code agents",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
+  "bin": {
+    "skill-radar": "lib/cli.js"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
     "agent-skills",
     "skill-radar",
+    "claude-code",
+    "codex",
+    "vscode",
     "workflow"
   ],
   "author": "js-science-engineer",
@@ -24,6 +30,8 @@
   },
   "exports": {
     ".": "./lib/index.js",
+    "./core": "./lib/core.js",
+    "./cli": "./lib/cli.js",
     "./client": "./lib/client.js",
     "./package.json": "./package.json",
     "./icon": "./assets/icon.svg"
@@ -47,8 +55,11 @@
     }
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "prepack": "npm run build"
+    "build": "npm run build:dsh && npm run build:vscode",
+    "build:dsh": "node scripts/build.mjs",
+    "build:vscode": "node adapters/vscode/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "prepack": "npm run build:dsh"
   },
   "dependencies": {
     "yaml": "^2.6.0"
@@ -56,6 +67,7 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.0",
+    "@types/vscode": "^1.90.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
   },

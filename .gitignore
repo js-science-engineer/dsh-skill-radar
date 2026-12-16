@@ -3,3 +3,5 @@ node_modules/
 *.part
 *.tgz
 .plugin-market/
+adapters/vscode/node_modules/
+adapters/vscode/*.vsix

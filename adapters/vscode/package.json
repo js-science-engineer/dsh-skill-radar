@@ -1,0 +1,102 @@
+{
+  "name": "skill-radar",
+  "displayName": "Skill Radar 技能雷达",
+  "description": "Colorful skill badges, copy-ready wake prompts and staged skill maps for installed agent skills.",
+  "version": "0.2.0",
+  "publisher": "js-science-engineer",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/js-science-engineer/dsh-skill-radar"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Machine Learning",
+    "Education"
+  ],
+  "keywords": [
+    "skills",
+    "agent",
+    "claude",
+    "codex",
+    "cline",
+    "roo",
+    "cursor",
+    "skill-radar"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:skillRadar.sidebar",
+    "onCommand:skillRadar.open",
+    "onCommand:skillRadar.refresh"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "skill-radar-container",
+          "title": "Skill Radar",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "skill-radar-container": [
+        {
+          "type": "webview",
+          "id": "skillRadar.sidebar",
+          "name": "技能雷达",
+          "contextualTitle": "Skill Radar"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "skillRadar.open",
+        "title": "Skill Radar: 打开技能雷达",
+        "category": "Skill Radar"
+      },
+      {
+        "command": "skillRadar.refresh",
+        "title": "Skill Radar: 刷新技能库",
+        "category": "Skill Radar",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "skillRadar.refresh",
+          "when": "view == skillRadar.sidebar",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Skill Radar",
+      "properties": {
+        "skillRadar.extraSkillDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "额外的技能目录；可写成 key=path 指定来源标签。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.90.0"
+  }
+}

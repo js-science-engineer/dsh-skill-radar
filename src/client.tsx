@@ -43,7 +43,13 @@ const SOURCE_LABEL: Record<string, string> = {
   dsh: "DSH",
   codex: "Codex",
   agents: "Agents",
-  ccswitch: "cc-switch"
+  ccswitch: "cc-switch",
+  claude: "Claude",
+  cursor: "Cursor",
+  windsurf: "Windsurf",
+  opencode: "OpenCode",
+  roo: "Roo",
+  cline: "Cline"
 };
 
 const TEMPLATE_LABEL: Record<string, string> = {

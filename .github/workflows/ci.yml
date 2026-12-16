@@ -20,7 +20,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npx tsc -p adapters/vscode/tsconfig.json --noEmit
       - run: npm run build
+      - run: node --check lib/core.js
+      - run: node --check lib/cli.js
       - run: node --check lib/index.js
       - run: node --check lib/client.js
+      - run: node --check adapters/vscode/dist/extension.js
+      - run: npm test
       - run: npm pack --dry-run

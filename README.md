@@ -5,7 +5,7 @@
 
 DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐分阶段技能链路。
 
-> 状态：**M3 已完成**（候选池内替换节点技能，替换结果本地保存；LLM 精修与多项目地图规划中）
+> 状态：**v0.2.0 跨智能体版**（DSH / CLI / Claude Code / Codex / VS Code 系统一核心；LLM 精修与多项目地图规划中）
 
 ## 痛点
 
@@ -17,7 +17,7 @@ DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」�
 
 ### M1 · 技能雷达
 
-- 合并 DSH 原生技能目录（`ctx.skills`）与 4 个本地技能来源：`~/.dsh/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.cc-switch/skills`
+- 合并 DSH 原生技能目录（`ctx.skills`）与用户级技能目录：DSH、Codex、Agents、cc-switch、Claude Code、Cursor、Windsurf、OpenCode、Roo、Cline，并自动扫描项目内的 `.claude`、`.codex`、`.agents`、`.cursor`、`.windsurf`、`.opencode`、`.roo`、`.cline` 子目录
 - 按 `SKILL.md` frontmatter 的 `name` 去重，来源合并为元数据；同一分类内 dsh 可加载技能优先
 - 8 个领域分类与固定配色：设计演示 / 科研写作 / 科研分析 / 知识管理 / 文档办公 / 编程开发 / 系统运维 / 通用
 - 侧边栏「技能雷达」面板：搜索、分类筛选、行内彩色徽章；悬停或点击展开大号渐变艺术字标题 + 中文用途 + 来源
@@ -59,9 +59,9 @@ dsh plugin --profile web add .
 dsh web --no-open --port 4319
 ```
 
-构建会产出 `lib/index.js`（host）与 `lib/client.js`（client）。服务首次启动需要几十秒，并会在终端输出带 `token` 的访问地址。
+构建会产出 `lib/index.js`（host）、`lib/client.js`（client）、`lib/core.js`、`lib/cli.js` 与 `adapters/vscode/dist/extension.js`。服务首次启动需要几十秒，并会在终端输出带 `token` 的访问地址。
 
-`npm pack` 会通过 `prepack` 自动重新构建，并把 `lib/`、`assets/`、`skills/`、`cordis.patch.yml` 一起打进发布包。
+`npm pack` 会通过 `prepack` 自动重新构建，并把 `lib/`、`assets/`、`skills/`、`cordis.patch.yml` 一起打进发布包；`skills/skill-radar/skill-radar.mjs` 是随技能目录分发的自包含 CLI。
 
 ## 安装（其他 DSH 用户）
 
@@ -87,12 +87,23 @@ dsh plugin --profile web add "git+https://github.com/js-science-engineer/dsh-ski
 
 ```bash
 npm pack
-dsh plugin --profile web add ./dsh-skill-radar-0.1.0.tgz
+dsh plugin --profile web add ./dsh-skill-radar-0.2.0.tgz
 ```
 
 重启 `dsh web` 后，侧边栏会出现「技能雷达」。插件声明了 `engines.dsh`，DSH 会在安装和启动时校验兼容版本。
 
 仓库已内置 `lib/` 构建产物，从 GitHub 或插件索引安装时不需要本地编译或运行构建脚本。
+
+## 跨智能体适配（v0.2.0）
+
+核心逻辑已抽到 `src/core.ts`，同一份代码同时驱动 DSH 插件、跨宿主 CLI 和 VS Code 扩展：
+
+- 通用 CLI：`node skills/skill-radar/skill-radar.mjs list|search|recommend|prompt|checklist|copy`，可被 Claude Code、Codex、OpenCode、Goose、Aider、Gemini CLI 等直接调用
+- Claude Code：`.claude-plugin/plugin.json` + `commands/skill-radar.md`，技能目录自带 `skill-radar.mjs`
+- Codex：把自包含的 `skills/skill-radar` 复制到 `~/.codex/skills/skill-radar` 或 `~/.agents/skills/skill-radar`
+- VS Code 系（Cline / Roo Code / Kilo Code / Cursor / Windsurf / Copilot）：统一扩展位于 `adapters/vscode/`，构建产物为 `adapters/vscode/dist/extension.js`
+
+完整矩阵、各宿主安装命令和打包方式见 [docs/adapters.md](docs/adapters.md)。
 
 ## API 验证
 
@@ -106,11 +117,17 @@ curl -b cookies.txt "http://127.0.0.1:4319/api/skill-radar/recommend?q=nature%20
 
 ## 结构
 
-- `src/index.ts` — host 插件：扫描/去重/分类/中文用途、BM25、阶段模板、`recommend_skills` 工具与 API 路由
-- `src/client.tsx` — client 插件：`sidebar.panellist` 图标入口 + `main` 主面板（技能库 / 节点地图）
-- `skills/skill-radar/SKILL.md` — 随包技能说明，指导 agent 在多步任务中使用推荐链路
+- `src/core.ts` — 宿主无关核心：多来源扫描、去重、分类、中文用途、BM25、阶段模板和流程提示词
+- `src/index.ts` — DSH 适配层：原生技能目录注入、Host API、`recommend_skills` 工具和生命周期
+- `src/client.tsx` — DSH client：`sidebar.panellist` 图标入口 + `main` 主面板（技能库 / 节点地图）
+- `src/cli.ts` — 跨宿主 CLI，构建到 `lib/cli.js` 与 `skills/skill-radar/skill-radar.mjs`
+- `skills/skill-radar/` — 自包含技能目录（`SKILL.md` + `skill-radar.mjs`）
+- `.claude-plugin/`、`commands/skill-radar.md` — Claude Code 插件清单与命令
+- `adapters/vscode/` — 统一 VS Code 扩展（Cline / Roo / Kilo / Cursor / Windsurf / Copilot）
+- `tests/` — `node:test` 测试：核心、CLI、VS Code 扩展激活
+- `docs/adapters.md` — 跨智能体适配矩阵与安装说明
 - `scripts/build.mjs` — esbuild 构建脚本
-- `cordis.patch.yml` — bundle 挂载入口
+- `cordis.patch.yml` — DSH bundle 挂载入口
 - `market/index.json` — DSH 自定义插件索引，部署在 GitHub Pages
 - `.github/workflows/` — CI 与插件索引 Pages 部署
 - `草稿/ref/` — 参考实现（仅学习，不入库）
