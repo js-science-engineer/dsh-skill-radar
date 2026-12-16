@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DSH Skill Radar",
+    "zh": "DSH 技能雷达"
+  },
+  "description": {
+    "en": "Colorful skill badges, task-to-skill chains and editable per-node skill maps for DeepSeek Harness.",
+    "zh": "为 DeepSeek Harness 提供彩色技能徽章、按任务生成的分阶段技能链路和可编辑的项目节点技能地图。"
+  },
+  "metadata": {
+    "categories": {
+      "skills": {
+        "title": {
+          "en": "Skills",
+          "zh": "技能管理"
+        }
+      },
+      "workflow": {
+        "title": {
+          "en": "Workflow",
+          "zh": "工作流"
+        }
+      },
+      "productivity": {
+        "title": {
+          "en": "Productivity",
+          "zh": "效率工具"
+        }
+      }
+    },
+    "labels": {
+      "dsh-plugin": {
+        "title": {
+          "en": "DSH Plugin",
+          "zh": "DSH 插件"
+        }
+      },
+      "skills": {
+        "title": {
+          "en": "Skills",
+          "zh": "技能"
+        }
+      },
+      "local-first": {
+        "title": {
+          "en": "Local-first",
+          "zh": "本地优先"
+        }
+      },
+      "chinese": {
+        "title": {
+          "en": "Chinese UI",
+          "zh": "中文界面"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-skill-radar",
+      "title": {
+        "en": "Skill Radar",
+        "zh": "技能雷达"
+      },
+      "description": {
+        "en": "Colorful badges for installed skills, copy-ready wake-up prompts, and editable stage-by-stage skill maps for multi-step projects.",
+        "zh": "给已安装技能加上可读的彩色徽章，点击即复制唤醒语，并为多步项目生成可编辑的分阶段技能地图与流程提示词。"
+      },
+      "icon": "icons/dsh-skill-radar.svg",
+      "author": "js-science-engineer",
+      "homepage": "https://github.com/js-science-engineer/dsh-skill-radar#readme",
+      "repository": {
+        "url": "https://github.com/js-science-engineer/dsh-skill-radar"
+      },
+      "metadata": {
+        "category": "skills",
+        "labels": [
+          "dsh-plugin",
+          "skills",
+          "local-first",
+          "chinese"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797412031,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/js-science-engineer/dsh-skill-radar",
+            "commit": "a5e927786e282a10f3ca0a8701e097ef57a112ad"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}
