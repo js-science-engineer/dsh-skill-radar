@@ -80,7 +80,7 @@ https://js-science-engineer.github.io/dsh-skill-radar/index.json
 ### 方式二：GitHub 直接安装
 
 ```bash
-dsh plugin --profile web add github:js-science-engineer/dsh-skill-radar
+dsh plugin --profile web add "git+https://github.com/js-science-engineer/dsh-skill-radar.git"
 ```
 
 ### 方式三：本地 tarball
