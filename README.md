@@ -5,7 +5,7 @@
 
 DSH Skill Radar — 给 DeepSeek Harness（dsh）的技能加上「看得懂」的彩色标签，并按任务推荐分阶段技能链路。
 
-> 状态：**v0.2.0 跨智能体版**（DSH / CLI / Claude Code / Codex / VS Code 系统一核心；2026-12-17 实测 Claude 插件校验通过、Codex 技能安装可用、VS Code VSIX 安装可用；LLM 精修与多项目地图规划中）
+> 状态：**v0.2.0 跨智能体版**（DSH / CLI / Claude Code / Codex / VS Code 系统一核心；2026-12-17 在 DSH 0.2.2-rc.5 + Deepseek-v4.1-flash-1214 环境复测：`npm test` 11/11、Claude 插件校验、Codex 技能安装、VS Code VSIX 安装均通过；LLM 精修与多项目地图规划中）
 
 ## 痛点
 
@@ -102,6 +102,7 @@ dsh plugin --profile web add ./dsh-skill-radar-0.2.0.tgz
 核心逻辑已抽到 `src/core.ts`，同一份代码同时驱动 DSH 插件、跨宿主 CLI 和 VS Code 扩展：
 
 - 通用 CLI：`node skills/skill-radar/skill-radar.mjs list|search|recommend|prompt|checklist|copy`，可被 Claude Code、Codex、OpenCode、Goose、Aider、Gemini CLI 等直接调用
+- 模型无关：技能扫描、分类、BM25 检索和阶段模板全部本地完成，不调用外部 LLM，切换宿主模型无需改代码或重新打包
 - Claude Code：`/plugin install skill-radar --marketplace js-science-engineer/dsh-skill-radar`（插件清单在 `.claude-plugin/`，命令在 `commands/skill-radar.md`，技能目录自带 `skill-radar.mjs`）
 - Codex：把自包含的 `skills/skill-radar` 复制到 `~/.codex/skills/skill-radar` 或 `~/.agents/skills/skill-radar`
 - VS Code 系（Cline / Roo Code / Kilo Code / Cursor / Windsurf / Copilot）：直接下载 [skill-radar-0.2.0.vsix](https://js-science-engineer.github.io/dsh-skill-radar/downloads/skill-radar-0.2.0.vsix) 安装；源码位于 `adapters/vscode/`

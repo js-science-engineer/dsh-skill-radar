@@ -12,7 +12,7 @@ Skill Radar is built as a host-agnostic core (`src/core.ts`) plus thin adapters:
 
 | Host | Package / entry | How it reads skills | Status |
 |---|---|---|---|
-| DeepSeek Harness (DSH) | `dsh-skill-radar` npm/git bundle + plugin index | Live `ctx.skills` catalog + user/project directories | Published v0.2.0, 86 skills on this machine |
+| DeepSeek Harness (DSH) | `dsh-skill-radar` npm/git bundle + plugin index | Live `ctx.skills` catalog + user/project directories | Published v0.2.0; verified on DSH 0.2.2-rc.5 (82 skills in local CLI scan, 2026-12-17) |
 | Claude Code | `.claude-plugin/` + `skills/` + `commands/` | Bundled `skill-radar.mjs` CLI or `recommend_skills` if present | `claude plugin validate .` passed (2026-12-17); `skill-radar.mjs --version` 0.2.0 |
 | OpenAI Codex | `skills/skill-radar/` folder | Bundled `skill-radar.mjs` CLI + local skill directories | Installed to `~/.codex/skills/skill-radar`; CLI 0.2.0 + fixture recommend verified (2026-12-17) |
 | Cline / Roo Code / Kilo Code | `adapters/vscode/` `.vsix` | Webview scanning user + workspace skill directories | VSIX 0.2.0 installed in VS Code (`js-science-engineer.skill-radar@0.2.0`); activation tested with mock host and headless Edge |
@@ -129,5 +129,6 @@ The CLI requires Node.js 22.19+ (or 24+).
 
 - The core is pure TypeScript/JavaScript with no native dependencies and works on Windows, macOS and Linux from one package.
 - Android and iOS are not separate builds of this plugin. They need a mobile host that exposes a skill/plugin API and a separate mobile UI.
-- Verified on 2026-12-17: Claude Code `claude plugin validate .` passed, Codex skill copied to `~/.codex/skills/skill-radar`, VS Code VSIX installed and listed.
+- Model-agnostic: scanning, classification, BM25 retrieval and stage templates all run locally and never call an LLM API, so switching the host model requires no rebuild or code change.
+- Verified on 2026-12-17 (Windows 11, Node v24.14.0, DSH 0.2.2-rc.5, Claude Code 2.1.346, Codex with Deepseek-v4.1-flash-1214): `npm test` 11/11 passed, `claude plugin validate .` passed, Codex skill installed at `~/.codex/skills/skill-radar`, VS Code VSIX 0.2.0 installed and listed.
 - Next hosts: OpenCode/Goose command registration, then VS Code Marketplace listing and Cursor/Windsurf host smoke tests.
