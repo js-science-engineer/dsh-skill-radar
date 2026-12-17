@@ -2,7 +2,7 @@
   "name": "skill-radar",
   "displayName": "Skill Radar 技能雷达",
   "description": "Colorful skill badges, copy-ready wake prompts and staged skill maps for installed agent skills.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "js-science-engineer",
   "license": "MIT",
   "repository": {

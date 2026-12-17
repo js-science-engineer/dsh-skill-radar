@@ -1,10 +1,19 @@
 import {
+  REFINE_LLM_BATCH_SIZE,
+  buildRefinePrompt,
+  chunkSkills,
   collectSkills as collectCoreSkills,
+  defaultRefinementFile,
+  loadRefinements,
+  mergeRefinementResults,
+  parseRefineResponse,
   recommendSkills as recommendCoreSkills,
+  saveRefinements,
   type CollectSkillsOptions,
   type NativeSkillProvider,
   type NativeSkillSummary,
   type Recommendation,
+  type RefineParseResult,
 } from "./core.js";
 
 export {
@@ -15,7 +24,12 @@ export {
   bm25Scores,
   buildChainChecklist,
   buildFlowPrompt,
+  buildRefinePrompt,
+  defaultRefinementFile,
   defaultSkillSources,
+  loadRefinements,
+  parseRefineResponse,
+  saveRefinements,
   findSkill,
   scoreSkill,
   searchSkills,
@@ -40,10 +54,104 @@ export const name = "dsh-skill-radar";
 export const inject = ["tools"];
 
 let nativeSkillList: NativeSkillProvider | null = null;
+let llmService: any = null;
+
+function getLlm(ctx: any): any {
+  return (
+    llmService ??
+    (typeof ctx?.get === "function" ? ctx.get("llm") : undefined) ??
+    ctx?.llm ??
+    null
+  );
+}
+
+function registerLlm(ctx: any) {
+  if (typeof ctx?.inject !== "function") return;
+  try {
+    ctx.inject(["llm"], (llmCtx: any) => {
+      const llm =
+        llmCtx.llm ??
+        (typeof llmCtx.get === "function" ? llmCtx.get("llm") : undefined);
+      if (!llm) return;
+      const register = () => {
+        llmService = llm;
+        return () => {
+          if (llmService === llm) llmService = null;
+        };
+      };
+      if (typeof llmCtx.effect === "function") {
+        llmCtx.effect(register, "skill-radar llm service");
+      } else {
+        register();
+      }
+    });
+  } catch {
+    // Hosts without an llm service keep using local rule-based labels.
+  }
+}
+
+async function callHostLlm(
+  llm: any,
+  prompt: { system: string; user: string },
+  preferred: { provider?: string; model?: string },
+  signal?: AbortSignal
+): Promise<{ text: string; provider: string; model: string }> {
+  if (!llm || typeof llm.listProviders !== "function") {
+    throw new Error("当前宿主没有可用的模型服务（llm）。请先在 DSH 中配置模型；技能库仍会使用本地规则标签。");
+  }
+  const rawProviders = await llm.listProviders();
+  const providers = Array.isArray(rawProviders) ? rawProviders : [];
+  if (!providers.length) throw new Error("当前宿主没有可用的模型提供方");
+  const idOf = (item: any) => (typeof item === "string" ? item : String(item?.id ?? item?.name ?? ""));
+  const preferredProvider = preferred.provider
+    ? providers.find((item: any) => idOf(item) === preferred.provider)
+    : undefined;
+  const providerId = idOf(preferredProvider ?? providers[0]);
+  if (!providerId) throw new Error("无法确定模型提供方");
+  const rawModels = typeof llm.listModels === "function" ? await llm.listModels(providerId) : [];
+  const models = Array.isArray(rawModels) ? rawModels : [];
+  const fallbackModel =
+    models.find((item: any) => item?.default || item?.isDefault) ?? models[0];
+  const modelId = preferred.model || idOf(fallbackModel);
+  if (!modelId) throw new Error(`提供方 ${providerId} 没有可用模型`);
+  if (typeof llm.prepareCall !== "function") {
+    throw new Error("当前宿主的 llm 服务不支持 prepareCall");
+  }
+  const call = await llm.prepareCall({ provider: providerId, model: modelId, maxTokens: 4096 }, signal);
+  if (!call || typeof call.stream !== "function") {
+    throw new Error("llm prepareCall 没有返回可用的 stream");
+  }
+  const options = {
+    ...(call.config ?? {}),
+    messages: [{ role: "user", content: [{ type: "text", text: prompt.user }] }],
+    system: prompt.system,
+    signal,
+  };
+  let text = "";
+  for await (const chunk of call.stream(options)) {
+    if (!chunk || typeof chunk !== "object") continue;
+    if (chunk.type === "text-delta") {
+      text += String(chunk.text ?? "");
+    } else if (chunk.type === "finish") {
+      const kind = chunk.reason?.kind;
+      if (kind === "error" || kind === "aborted") {
+        const message = chunk.reason?.failure?.message || chunk.reason?.message || kind;
+        throw new Error("模型调用中止：" + message);
+      }
+    }
+  }
+  if (!text.trim()) throw new Error("模型没有返回文本内容");
+  return { text, provider: providerId, model: modelId };
+}
+
+function refineFileOption(options: CollectSkillsOptions): string {
+  return options.refineFile !== undefined ? options.refineFile : defaultRefinementFile();
+}
 
 export async function collectSkills(options: CollectSkillsOptions = {}) {
   return collectCoreSkills({
     ...options,
+    refineFile: refineFileOption(options),
     native: options.native !== undefined ? options.native : nativeSkillList,
   });
 }
@@ -55,6 +163,7 @@ export async function recommendSkills(
 ): Promise<Recommendation> {
   return recommendCoreSkills(query, limit, {
     ...options,
+    refineFile: refineFileOption(options),
     native: options.native !== undefined ? options.native : nativeSkillList,
   });
 }
@@ -95,6 +204,111 @@ function registerRoutes(ctx: any) {
         return jsonResponse({ ok: false, error: String(error) }, 500);
       }
     };
+    const refineHandler = async (request: Request) => {
+      const file = defaultRefinementFile();
+      try {
+        if (request.method === "GET") {
+          const refinements = loadRefinements(file);
+          const llm = getLlm(ctx);
+          return jsonResponse({
+            ok: true,
+            data: {
+              file,
+              count: Object.keys(refinements).length,
+              refinements,
+              hasLlm: Boolean(llm) && typeof llm.listProviders === "function",
+            },
+          });
+        }
+        let body: any = {};
+        try {
+          const raw = await request.text();
+          if (raw && raw.trim()) body = JSON.parse(raw);
+        } catch {
+          body = {};
+        }
+        const action = String(body?.action ?? "refine");
+        if (action === "clear") {
+          const existing = loadRefinements(file);
+          saveRefinements({}, file);
+          return jsonResponse({ ok: true, data: { cleared: Object.keys(existing).length, file } });
+        }
+        if (action === "revert") {
+          const rawName = String(body?.name ?? "").trim();
+          if (!rawName) return jsonResponse({ ok: false, error: "缺少技能名" }, 400);
+          const existing = loadRefinements(file);
+          let key = rawName.toLowerCase();
+          if (!existing[key]) {
+            const { skills } = await collectSkills({ refineFile: "" });
+            const hit =
+              skills.find((skill) => skill.name.toLowerCase() === key) ??
+              skills.find((skill) => skill.name.toLowerCase().includes(key)) ??
+              skills.find((skill) => skill.badge.toLowerCase().includes(key));
+            if (hit) key = hit.name.toLowerCase();
+          }
+          if (!existing[key]) {
+            return jsonResponse({ ok: true, data: { reverted: false, name: rawName, file } });
+          }
+          delete existing[key];
+          saveRefinements(existing, file);
+          return jsonResponse({ ok: true, data: { reverted: true, name: key, file } });
+        }
+        const llm = getLlm(ctx);
+        if (!llm) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: "当前宿主没有可用的模型服务（llm）。请先在 DSH 中配置模型；技能库仍会使用本地规则标签。",
+            },
+            503
+          );
+        }
+        const { skills } = await collectSkills({ refineFile: "" });
+        const requested: string[] = Array.isArray(body?.names)
+          ? body.names.map((name: any) => String(name).toLowerCase())
+          : [];
+        const pool = requested.length
+          ? skills.filter((skill) => requested.includes(skill.name.toLowerCase()))
+          : skills;
+        if (!pool.length) return jsonResponse({ ok: false, error: "没有可精修的技能" }, 400);
+        const batches = chunkSkills(pool, REFINE_LLM_BATCH_SIZE);
+        let merged = loadRefinements(file);
+        let applied = 0;
+        const skipped: RefineParseResult["skipped"] = [];
+        let modelLabel = "";
+        for (const batch of batches) {
+          const prompt = buildRefinePrompt(batch);
+          const result = await callHostLlm(
+            llm,
+            prompt,
+            { provider: body?.provider, model: body?.model },
+            request.signal
+          );
+          modelLabel = result.provider + "/" + result.model;
+          const parsed = parseRefineResponse(result.text, batch);
+          merged = mergeRefinementResults(merged, parsed, { model: modelLabel });
+          applied += parsed.applied.length;
+          skipped.push(...parsed.skipped);
+        }
+        saveRefinements(merged, file);
+        return jsonResponse({
+          ok: true,
+          data: {
+            applied,
+            skipped,
+            model: modelLabel,
+            file,
+            total: Object.keys(merged).length,
+            batches: batches.length,
+          },
+        });
+      } catch (error) {
+        return jsonResponse(
+          { ok: false, error: error instanceof Error ? error.message : String(error) },
+          500
+        );
+      }
+    };
     const register = () => {
       const disposers = [
         connection.fetch.register({
@@ -109,6 +323,12 @@ function registerRoutes(ctx: any) {
           requestBody: "buffered",
           fetch: recommendHandler,
         }),
+        connection.fetch.register({
+          path: "/api/skill-radar/refine",
+          methods: ["GET", "POST"],
+          requestBody: "buffered",
+          fetch: refineHandler,
+        }),
       ];
       return () => {
         for (const dispose of disposers) void dispose();
@@ -121,7 +341,6 @@ function registerRoutes(ctx: any) {
     }
   });
 }
-
 function registerNativeSkills(ctx: any) {
   if (typeof ctx.inject !== "function") return;
   ctx.inject(["skills"], (skillsCtx: any) => {
@@ -149,6 +368,7 @@ function registerNativeSkills(ctx: any) {
 
 export function apply(ctx: any) {
   registerNativeSkills(ctx);
+  registerLlm(ctx);
   registerRoutes(ctx);
   const registerTool = () =>
     ctx.tools.register({

@@ -1,7 +1,7 @@
 {
   "name": "skill-radar",
   "description": "Colorful skill badges, copy-ready wake prompts, and staged skill maps for installed agent skills.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "js-science-engineer"
   },

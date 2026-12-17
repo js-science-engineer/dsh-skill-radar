@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -62,4 +63,61 @@ test("cli --version matches package.json", () => {
   const result = run(["--version"]);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), pkg.version);
+});
+
+test("cli refine dry-run, response apply and revert manage overlay", () => {
+  const dir = mkdtempSync(join(tmpdir(), "skill-radar-cli-refine-"));
+  try {
+    const refineFile = join(dir, "refinements.json");
+    const responseFile = join(dir, "response.json");
+    writeFileSync(
+      responseFile,
+      JSON.stringify({
+        items: [
+          {
+            name: "paper-helper",
+            badge: "论文助手",
+            purposeZh: "从选题到润色的一站式论文助手",
+            audience: "科研作者",
+            category: "科研写作",
+          },
+        ],
+      }),
+      "utf8"
+    );
+
+    const dry = run(["refine", "--dry-run", "--refine-file", refineFile, ...fixtureArgs]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Skill Radar 精修提示词/);
+    assert.match(dry.stdout, /paper-helper/);
+
+    const apply = run([
+      "refine",
+      "--response",
+      responseFile,
+      "--apply",
+      "--refine-file",
+      refineFile,
+      ...fixtureArgs,
+    ]);
+    assert.equal(apply.status, 0, apply.stderr);
+    assert.match(apply.stdout, /已保存 1 条精修/);
+
+    const list = run(["list", "--json", "--refine-file", refineFile, ...fixtureArgs]);
+    assert.equal(list.status, 0, list.stderr);
+    const paper = JSON.parse(list.stdout).skills.find((skill) => skill.name === "paper-helper");
+    assert.equal(paper.badge, "论文助手");
+    assert.equal(paper.audience, "科研作者");
+    assert.equal(paper.refined, true);
+
+    const disabled = run(["list", "--json", "--no-refine", ...fixtureArgs]);
+    const plain = JSON.parse(disabled.stdout).skills.find((skill) => skill.name === "paper-helper");
+    assert.equal(plain.badge, "科研写作·paper");
+
+    const revert = run(["refine", "--revert", "paper-helper", "--refine-file", refineFile, ...fixtureArgs]);
+    assert.equal(revert.status, 0, revert.stderr);
+    assert.match(revert.stdout, /已撤销/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

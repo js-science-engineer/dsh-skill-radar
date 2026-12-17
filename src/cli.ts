@@ -1,19 +1,28 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
   CATEGORIES,
+  REFINE_LLM_BATCH_SIZE,
   TEMPLATE_LABELS,
   buildChainChecklist,
   buildFlowPrompt,
+  buildRefinePrompt,
+  chunkSkills,
   collectSkills,
+  defaultRefinementFile,
   defaultSkillSources,
   findSkill,
+  loadRefinements,
+  mergeRefinementResults,
+  parseRefineResponse,
   recommendSkills,
+  saveRefinements,
   searchSkills,
   skillInvocation,
   sourceLabel,
   type Recommendation,
+  type RefineParseResult,
   type SkillCategory,
   type SkillRecord,
   type SkillSource,
@@ -39,6 +48,14 @@ interface CliOptions {
   outputMode?: "prompt" | "checklist";
   save: boolean;
   mapPath?: string;
+  noRefine: boolean;
+  refineFile?: string;
+  llm: boolean;
+  apply: boolean;
+  dryRun: boolean;
+  clear: boolean;
+  revert?: string;
+  responseFile?: string;
 }
 
 function expandHome(value: string): string {
@@ -71,6 +88,11 @@ function parseArgs(argv: string[]): { options: CliOptions; positionals: string[]
     extraSources: [],
     onlySkillDirs: false,
     save: false,
+    noRefine: false,
+    llm: false,
+    apply: false,
+    dryRun: false,
+    clear: false,
   };
   const positionals: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
@@ -110,6 +132,25 @@ function parseArgs(argv: string[]): { options: CliOptions; positionals: string[]
       options.save = true;
       options.mapPath = resolve(expandHome(needValue(argv, i, arg)));
       i += 1;
+    } else if (arg === "--no-refine") {
+      options.noRefine = true;
+    } else if (arg === "--refine-file") {
+      options.refineFile = resolve(expandHome(needValue(argv, i, arg)));
+      i += 1;
+    } else if (arg === "--llm") {
+      options.llm = true;
+    } else if (arg === "--apply") {
+      options.apply = true;
+    } else if (arg === "--dry-run") {
+      options.dryRun = true;
+    } else if (arg === "--clear") {
+      options.clear = true;
+    } else if (arg === "--revert") {
+      options.revert = needValue(argv, i, arg);
+      i += 1;
+    } else if (arg === "--response") {
+      options.responseFile = needValue(argv, i, arg);
+      i += 1;
     } else if (arg.startsWith("-")) {
       throw new UsageError(`未知参数：${arg}`);
     } else {
@@ -122,6 +163,15 @@ function parseArgs(argv: string[]): { options: CliOptions; positionals: string[]
 function buildSources(options: CliOptions): SkillSource[] {
   if (options.onlySkillDirs) return options.extraSources;
   return [...options.extraSources, ...defaultSkillSources({ projectDir: options.projectDir })];
+}
+
+function refineFileFor(options: CliOptions): string {
+  if (options.noRefine) return "";
+  return options.refineFile ?? defaultRefinementFile();
+}
+
+function refineTargetFile(options: CliOptions): string {
+  return options.refineFile ?? defaultRefinementFile();
 }
 
 function useColor(options: CliOptions): boolean {
@@ -168,6 +218,9 @@ function printHelp(): void {
   skill-radar prompt <项目目标...> [--limit <n>]
   skill-radar checklist <项目目标...> [--limit <n>]
   skill-radar copy <技能名或关键词> [--json]
+  skill-radar refine [关键词...] [--dry-run] [--llm] [--response <file>] [--apply]
+  skill-radar refine --revert <技能名>
+  skill-radar refine --clear
 
 通用选项：
   --project <dir>     指定项目目录（默认当前目录，用于扫描项目级技能目录）
@@ -177,32 +230,47 @@ function printHelp(): void {
   --no-color          禁用终端颜色
   --json              输出 JSON
   --save / --map      保存推荐地图到 .skill-radar/map.json 或指定文件
+  --refine-file <p>   指定精修覆盖层文件（默认 ~/.skill-radar/refinements.json）
+  --no-refine         本次命令不加载精修覆盖层，只显示本地规则标签
   --version / --help  查看版本或帮助
+
+精修选项（只写入用户级覆盖层，不修改原始 SKILL.md）：
+  --dry-run           只输出精修提示词，可复制给任意模型
+  --llm               显式调用 OpenAI 兼容接口（读 SKILL_RADAR_LLM_BASE_URL / API_KEY / MODEL）
+  --response <file>   导入外部模型返回的 JSON（- 表示从标准输入读取）
+  --apply             把精修结果保存到覆盖层
+  --revert <技能名>   撤销某个技能的精修覆盖
+  --clear             清空全部精修覆盖
 
 示例：
   skill-radar list --category 编程开发
   skill-radar search 论文润色
   skill-radar recommend "写一篇 Nature 论文" --prompt
   skill-radar recommend "开发并调试 DSH 插件" --json --save
-  skill-radar copy grill-me`);
+  skill-radar copy grill-me
+  skill-radar refine --dry-run
+  skill-radar refine --llm --apply
+  skill-radar refine --revert paper-helper`);
 }
 
 function printSkillLine(skill: SkillRecord, options: CliOptions, colorOn: boolean, extra = ""): void {
   const category = CATEGORIES.find((item) => item.id === skill.category);
   const color = category?.color ?? "#cbd5e1";
   const sources = skill.sources.map(sourceLabel).join("/");
+  const tags = [sources, extra, skill.refined ? "精修" : ""].filter(Boolean).join(" · ");
   console.log(
     "  " +
       paint(`[${skill.badge}]`, color, colorOn) +
       " " +
       skill.name +
-      dim(`  ${sources}${extra ? " · " + extra : ""}`, colorOn)
+      dim(`  ${tags}`, colorOn)
   );
-  console.log("    " + dim(skill.purposeZh, colorOn));
+  const purpose = skill.purposeZh + (skill.audience ? " · 适用：" + skill.audience : "");
+  console.log("    " + dim(purpose, colorOn));
 }
 
 async function commandList(options: CliOptions): Promise<void> {
-  const { skills, categories } = await collectSkills({ sources: buildSources(options) });
+  const { skills, categories } = await collectSkills({ sources: buildSources(options), refineFile: refineFileFor(options) });
   const filtered = filterSkills(skills, options);
   if (options.json) {
     console.log(JSON.stringify({ total: filtered.length, skills: filtered, categories }, null, 2));
@@ -231,7 +299,7 @@ async function commandList(options: CliOptions): Promise<void> {
 
 async function commandSearch(query: string, options: CliOptions): Promise<void> {
   if (!query) throw new UsageError("search 需要一个关键词");
-  const { skills } = await collectSkills({ sources: buildSources(options) });
+  const { skills } = await collectSkills({ sources: buildSources(options), refineFile: refineFileFor(options) });
   const pool = filterSkills(skills, options);
   const results = searchSkills(pool, query, options.limit ?? 10);
   if (options.json) {
@@ -281,7 +349,7 @@ function printRecommendation(task: string, recommendation: Recommendation, optio
           paint(`[${skill.badge}]`, color, colorOn) +
           " " +
           skill.name +
-          dim(` · ${skill.purposeZh}`, colorOn)
+          dim(` · ${skill.purposeZh}${skill.audience ? "（适用：" + skill.audience + "）" : ""}`, colorOn)
       );
     }
     console.log("   唤醒：" + stage.wake);
@@ -304,7 +372,7 @@ function saveMap(task: string, recommendation: Recommendation, options: CliOptio
 async function commandRecommend(task: string, options: CliOptions, forcedMode?: "prompt" | "checklist"): Promise<void> {
   if (!task) throw new UsageError("recommend / prompt / checklist 需要一个项目目标");
   const mode = forcedMode ?? options.outputMode;
-  const recommendation = await recommendSkills(task, options.limit ?? 8, { sources: buildSources(options) });
+  const recommendation = await recommendSkills(task, options.limit ?? 8, { sources: buildSources(options), refineFile: refineFileFor(options) });
   if (options.save) {
     const file = saveMap(task, recommendation, options);
     if (!options.json && mode !== "prompt" && mode !== "checklist") {
@@ -328,7 +396,7 @@ async function commandRecommend(task: string, options: CliOptions, forcedMode?: 
 
 async function commandCopy(query: string, options: CliOptions): Promise<void> {
   if (!query) throw new UsageError("copy 需要一个技能名或关键词");
-  const { skills } = await collectSkills({ sources: buildSources(options) });
+  const { skills } = await collectSkills({ sources: buildSources(options), refineFile: refineFileFor(options) });
   let skill = findSkill(skills, query);
   if (!skill) {
     const hits = searchSkills(skills, query, 1);
@@ -343,6 +411,232 @@ async function commandCopy(query: string, options: CliOptions): Promise<void> {
   console.log(invocation);
 }
 
+function readResponseText(file: string): string {
+  if (file === "-") return readFileSync(0, "utf8");
+  return readFileSync(resolve(expandHome(file)), "utf8");
+}
+
+async function requestOpenAiCompatible(
+  system: string,
+  user: string
+): Promise<{ text: string; model: string }> {
+  const baseUrl = (process.env.SKILL_RADAR_LLM_BASE_URL || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+  const apiKey =
+    process.env.SKILL_RADAR_LLM_API_KEY ||
+    process.env.DEEPSEEK_API_KEY ||
+    process.env.OPENAI_API_KEY ||
+    "";
+  const model = process.env.SKILL_RADAR_LLM_MODEL || "deepseek-chat";
+  if (!apiKey) {
+    throw new UsageError(
+      "未找到模型 API Key：请设置 SKILL_RADAR_LLM_API_KEY（或 DEEPSEEK_API_KEY / OPENAI_API_KEY）；也可以先用 --dry-run 生成提示词，再用 --response 导入结果"
+    );
+  }
+  const res = await fetch(baseUrl + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer " + apiKey,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`模型接口返回 ${res.status}${body ? "：" + body.slice(0, 300) : ""}`);
+  }
+  const json: any = await res.json();
+  const text = String(json?.choices?.[0]?.message?.content ?? "");
+  if (!text.trim()) throw new Error("模型接口没有返回文本内容");
+  return { text, model };
+}
+
+function printRefineApplied(
+  result: RefineParseResult,
+  options: CliOptions,
+  file: string,
+  saved: boolean,
+  model?: string
+): void {
+  const colorOn = useColor(options);
+  for (const item of result.applied) {
+    const r = item.refinement;
+    const detail = [
+      r.purposeZh ?? "",
+      r.audience ? "适用：" + r.audience : "",
+      r.category ? "分类：" + r.category : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    console.log(
+      "  " +
+        paint(`[${r.badge ?? "精修"}]`, "#22d3ee", colorOn) +
+        " " +
+        item.name +
+        dim("  " + detail, colorOn)
+    );
+  }
+  for (const item of result.skipped) {
+    console.log("  " + dim(`跳过 ${item.name}：${item.reason}`, colorOn));
+  }
+  if (saved) console.log(`已保存 ${result.applied.length} 条精修到：${file}`);
+  else if (result.applied.length) console.log("当前为预览；确认后加 --apply 保存到覆盖层。");
+  if (model) console.log(`模型：${model}`);
+}
+
+async function commandRefine(query: string, options: CliOptions): Promise<void> {
+  const file = refineTargetFile(options);
+
+  if (options.clear) {
+    const existing = loadRefinements(file);
+    const count = Object.keys(existing).length;
+    saveRefinements({}, file);
+    if (options.json) console.log(JSON.stringify({ cleared: count, file }, null, 2));
+    else console.log(`已清空 ${count} 条精修覆盖层：${file}`);
+    return;
+  }
+
+  if (options.revert !== undefined) {
+    const existing = loadRefinements(file);
+    const rawName = options.revert.trim();
+    if (!rawName) throw new UsageError("--revert 需要一个技能名");
+    let key = rawName.toLowerCase();
+    if (!existing[key]) {
+      const { skills } = await collectSkills({ sources: buildSources(options), refineFile: file });
+      const hit = findSkill(skills, rawName);
+      if (hit) key = hit.name.toLowerCase();
+    }
+    if (!existing[key]) {
+      if (options.json) console.log(JSON.stringify({ reverted: false, name: rawName, file }, null, 2));
+      else console.log(`没有找到该技能的精修覆盖：${rawName}`);
+      return;
+    }
+    delete existing[key];
+    saveRefinements(existing, file);
+    if (options.json) console.log(JSON.stringify({ reverted: true, name: key, file }, null, 2));
+    else console.log(`已撤销「${key}」的精修覆盖，恢复本地规则标签。`);
+    return;
+  }
+
+  const { skills } = await collectSkills({ sources: buildSources(options), refineFile: "" });
+  let pool = skills;
+  if (query) {
+    const q = query.toLowerCase();
+    pool = skills.filter(
+      (skill) =>
+        skill.name.toLowerCase().includes(q) ||
+        skill.badge.toLowerCase().includes(q) ||
+        skill.purposeZh.toLowerCase().includes(q) ||
+        skill.description.toLowerCase().includes(q) ||
+        (skill.audience ?? "").toLowerCase().includes(q)
+    );
+    if (!pool.length) throw new UsageError(`没有匹配「${query}」的技能`);
+  }
+  if (!pool.length) throw new UsageError("没有发现可精修的技能");
+
+  if (!options.llm && !options.dryRun && options.responseFile === undefined) {
+    const existing = loadRefinements(file);
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          {
+            file,
+            skills: pool.length,
+            refinements: Object.keys(existing).length,
+            hint: "使用 --dry-run / --llm / --response 触发精修",
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    console.log("精修需要显式触发（不会后台联网）：");
+    console.log(`  可精修技能：${pool.length} 项 · 当前覆盖层：${Object.keys(existing).length} 条`);
+    console.log(`  覆盖层文件：${file}`);
+    console.log("  skill-radar refine --dry-run                         只输出提示词，复制给任意模型");
+    console.log("  skill-radar refine --llm --apply                     用 OpenAI 兼容接口精修并保存");
+    console.log("  skill-radar refine --response result.json --apply    导入外部模型返回的 JSON");
+    return;
+  }
+
+  if (options.dryRun) {
+    const prompt = buildRefinePrompt(pool);
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          { file, count: pool.length, system: prompt.system, user: prompt.user, skills: prompt.skills },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    console.log("# Skill Radar 精修提示词\n");
+    console.log(prompt.system);
+    console.log("\n---\n");
+    console.log(prompt.user);
+    return;
+  }
+
+  let merged = loadRefinements(file);
+  let modelLabel = "";
+
+  if (options.responseFile !== undefined) {
+    const text = readResponseText(options.responseFile);
+    const parsed = parseRefineResponse(text, pool);
+    merged = mergeRefinementResults(merged, parsed, { model: "external-response" });
+    modelLabel = "external-response";
+    if (options.apply) saveRefinements(merged, file);
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          { file, saved: options.apply, applied: parsed.applied.length, skipped: parsed.skipped, model: modelLabel },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    printRefineApplied(parsed, options, file, options.apply, modelLabel);
+    return;
+  }
+
+  if (options.llm) {
+    const batches = chunkSkills(pool, REFINE_LLM_BATCH_SIZE);
+    const applied: RefineParseResult["applied"] = [];
+    const skipped: RefineParseResult["skipped"] = [];
+    for (let i = 0; i < batches.length; i += 1) {
+      const batch = batches[i];
+      const prompt = buildRefinePrompt(batch);
+      if (!options.json) console.log(`精修批次 ${i + 1}/${batches.length}（${batch.length} 项）…`);
+      const { text, model } = await requestOpenAiCompatible(prompt.system, prompt.user);
+      modelLabel = model;
+      const parsed = parseRefineResponse(text, batch);
+      merged = mergeRefinementResults(merged, parsed, { model });
+      applied.push(...parsed.applied);
+      skipped.push(...parsed.skipped);
+    }
+    if (options.apply) saveRefinements(merged, file);
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          { file, saved: options.apply, applied: applied.length, skipped, model: modelLabel },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    printRefineApplied({ applied, skipped }, options, file, options.apply, modelLabel);
+  }
+}
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (!argv.length || argv[0] === "help") {
@@ -378,6 +672,9 @@ async function main(): Promise<void> {
       return;
     case "copy":
       await commandCopy(query, options);
+      return;
+    case "refine":
+      await commandRefine(query, options);
       return;
     case "version":
       console.log(VERSION);

@@ -145,6 +145,9 @@ export function renderWebviewHtml(nonce: string): string {
     }
     .copied { margin-left: auto; flex: none; font-size: 9.5px; color: #34d399; white-space: nowrap; }
     .purpose { font-size: 11px; line-height: 1.45; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+    .refined { flex: none; font-size: 8.5px; font-weight: 700; padding: 0 4px; line-height: 1.55; border: 1px solid rgba(34,211,238,.55); border-radius: 3px; color: #22d3ee; background: rgba(34,211,238,.08); white-space: nowrap; }
+    .audience { font-size: 10px; line-height: 1.45; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+    .audience b { color: var(--c); font-weight: 600; margin-right: 4px; }
     .sources { display: flex; flex-wrap: wrap; gap: 3px; }
     .source { font-size: 8.5px; line-height: 1.5; padding: 0 4px; border: 1px solid var(--vscode-panel-border); border-radius: 3px; color: var(--vscode-descriptionForeground); }
     .empty { padding: 16px 4px; text-align: center; color: var(--vscode-descriptionForeground); font-size: 11px; line-height: 1.6; }
@@ -359,7 +362,7 @@ export function renderWebviewHtml(nonce: string): string {
         return state.skills.filter(function (skill) {
           if (state.active !== "all" && skill.category !== state.active) return false;
           if (!q) return true;
-          var haystack = [skill.name, skill.badge, skill.purposeZh, skill.description].join(" ").toLowerCase();
+          var haystack = [skill.name, skill.badge, skill.purposeZh, skill.audience || "", skill.description].join(" ").toLowerCase();
           return haystack.indexOf(q) !== -1;
         });
       }
@@ -407,10 +410,12 @@ export function renderWebviewHtml(nonce: string): string {
               '<button class="skill-row" style="' + style + '" data-action="copy-skill" data-name="' + esc(skill.name) + '" title="点击复制唤醒语">' +
               '<span class="row-top">' +
               '<span class="badge">' + esc(skill.badge) + "</span>" +
+              (skill.refined ? '<span class="refined">精修</span>' : "") +
               '<span class="name">' + esc(skill.name) + "</span>" +
               (copied ? '<span class="copied">已复制</span>' : "") +
               "</span>" +
               '<span class="purpose">' + esc(skill.purposeZh) + "</span>" +
+              (skill.audience ? '<span class="audience"><b>适用</b>' + esc(skill.audience) + "</span>" : "") +
               '<span class="sources">' + sourceText(skill.sources).map(function (src) { return '<span class="source">' + esc(src) + "</span>"; }).join("") + "</span>" +
               "</button>"
             );

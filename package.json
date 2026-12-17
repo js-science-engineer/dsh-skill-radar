@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-radar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Skill Radar — colorful skill badges, copy-ready wake prompts and staged skill maps for DeepSeek Harness, Claude Code, Codex and VS Code agents",
   "license": "MIT",
   "type": "module",

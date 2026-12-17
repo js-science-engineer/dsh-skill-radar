@@ -7,6 +7,7 @@ import {
   buildChainChecklist,
   buildFlowPrompt,
   collectSkills,
+  defaultRefinementFile,
   defaultSkillSources,
   recommendSkills,
   type Recommendation,
@@ -58,7 +59,7 @@ class SkillRadarViewProvider implements vscode.WebviewViewProvider {
 
   async refresh(): Promise<void> {
     try {
-      const { skills, categories } = await collectSkills({ sources: this.sources() });
+      const { skills, categories } = await collectSkills({ sources: this.sources(), refineFile: defaultRefinementFile() });
       await this.post({
         type: "skills",
         skills,
@@ -87,7 +88,7 @@ class SkillRadarViewProvider implements vscode.WebviewViewProvider {
     if (!task) return;
     this.lastTask = task;
     try {
-      const recommendation = await recommendSkills(task, 12, { sources: this.sources() });
+      const recommendation = await recommendSkills(task, 12, { sources: this.sources(), refineFile: defaultRefinementFile() });
       this.recommendation = recommendation;
       await this.post({ type: "recommendation", task, recommendation });
     } catch (error) {
@@ -126,7 +127,7 @@ class SkillRadarViewProvider implements vscode.WebviewViewProvider {
         const recommendation =
           this.recommendation && this.lastTask === task
             ? this.recommendation
-            : await recommendSkills(task, 12, { sources: this.sources() });
+            : await recommendSkills(task, 12, { sources: this.sources(), refineFile: defaultRefinementFile() });
         this.recommendation = recommendation;
         this.lastTask = task;
         const text =

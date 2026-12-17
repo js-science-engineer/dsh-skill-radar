@@ -35,6 +35,8 @@ Add `--project "<project dir>"` when the current directory is not the project ro
 5. If the goal or deliverable changes materially, regenerate the chain instead of forcing the old one.
 6. For a short single-step request, do not generate a chain. Use the obvious skill directly.
 
-The CLI also supports `list --json`, `search "<query>" --json`, `prompt "<complete goal>"`, `checklist "<complete goal>"`, and `copy <skill-name>`.
+The CLI also supports `list --json`, `search "<query>" --json`, `prompt "<complete goal>"`, `checklist "<complete goal>"`, `copy <skill-name>`, and `refine [query]`.
+
+Refinement is explicit and optional. Use `refine [query] --dry-run` to print a prompt, `--llm --apply` to call an OpenAI-compatible endpoint, or `--response <file> --apply` to import an external model response. Refinements are saved to `~/.skill-radar/refinements.json` (or `SKILL_RADAR_REFINE_FILE`) and never modify the original `SKILL.md`. Restore one skill with `refine --revert <skill-name>` or clear all with `refine --clear`. In the DSH panel, the `精修用途 / 重精修` button uses the host `ctx.llm` only when the user explicitly clicks it.
 
 The tool and CLI read the live DSH skill catalog when available, plus local DSH, Codex, Agents, Claude Code, Cursor, Windsurf, OpenCode, Roo, Cline, and cc-switch skill directories, deduplicating by skill name. Skill names and paths in the result are authoritative for this machine; do not invent a skill that is absent from the result.

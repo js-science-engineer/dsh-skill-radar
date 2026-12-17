@@ -8,6 +8,8 @@ type Skill = {
   sources: string[];
   path: string;
   purposeZh: string;
+  audience?: string;
+  refined?: boolean;
 };
 
 type Category = { id: string; zh: string; en: string; color: string; icon: string };
@@ -18,6 +20,7 @@ type ChainSkill = {
   category: string;
   categoryZh: string;
   purposeZh: string;
+  audience?: string;
   sources: string[];
   score: number;
   role: "primary" | "backup";
@@ -83,10 +86,10 @@ function skillInvocation(skill: { name: string; badge: string; purposeZh?: strin
 
 const CSS = [
   ".sr-root{display:flex;flex-direction:column;gap:8px;height:100%;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden;padding:13px 11px 9px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:12px;color:inherit;--sr-border:rgba(148,163,184,.22);}",
-  ".sr-head{display:flex;align-items:center;gap:7px;}",
+  ".sr-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}",
   ".sr-title{font-size:17px;font-weight:800;letter-spacing:.6px;background:linear-gradient(92deg,#22d3ee,#818cf8 45%,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent;}",
   ".sr-count{font-size:10px;padding:1px 8px;border-radius:999px;border:1px solid rgba(129,140,248,.5);color:#a5b4fc;white-space:nowrap;}",
-  ".sr-refresh{margin-left:auto;border:1px solid var(--sr-border);background:transparent;color:inherit;opacity:.55;border-radius:7px;font-size:10px;padding:2px 7px;cursor:pointer;}",
+  ".sr-headacts{margin-left:auto;display:flex;align-items:center;gap:5px;flex:none;}\n  .sr-refine{border:1px solid rgba(129,140,248,.55);background:rgba(129,140,248,.1);color:#c7d2fe;border-radius:7px;font-size:10px;padding:2px 7px;cursor:pointer;white-space:nowrap;}\n  .sr-refine:hover{border-color:rgba(129,140,248,.85);color:#e0e7ff;background:rgba(129,140,248,.18);}\n  .sr-refine:disabled{opacity:.35;cursor:default;}\n  .sr-refresh{flex:none;border:1px solid var(--sr-border);background:transparent;color:inherit;opacity:.55;border-radius:7px;font-size:10px;padding:2px 7px;cursor:pointer;}",
   ".sr-refresh:hover{opacity:1;border-color:rgba(34,211,238,.55);color:#67e8f9;}",
   ".sr-refresh:disabled{opacity:.3;cursor:default;}",
   ".sr-tabs{display:flex;gap:2px;border:1px solid var(--sr-border);border-radius:8px;padding:2px;}",
@@ -126,6 +129,7 @@ const CSS = [
   ".sr-src{margin-left:auto;display:flex;gap:3px;flex:none;}",
   ".sr-src span{font-size:8.5px;padding:0 4px;border-radius:4px;border:1px solid var(--sr-border);opacity:.55;line-height:1.5;}",
   ".sr-src span.is-dsh{color:#22d3ee;border-color:rgba(34,211,238,.5);opacity:.95;}",
+  ".sr-refined{flex:none;font-size:8.5px;font-weight:700;padding:0 5px;border-radius:4px;border:1px solid rgba(34,211,238,.55);color:#67e8f9;line-height:1.6;white-space:nowrap;background:rgba(34,211,238,.08);}",
   ".sr-rowacts{display:flex;align-items:center;gap:3px;flex:none;}",
   ".sr-rowtoggle{border:0;background:transparent;color:inherit;font-size:11px;line-height:1;padding:2px 5px;border-radius:4px;cursor:pointer;opacity:.55;}",
   ".sr-rowtoggle:hover{opacity:1;background:rgba(148,163,184,.14);}",
@@ -134,14 +138,17 @@ const CSS = [
   ".sr-arthint{font-size:9px;opacity:.45;white-space:nowrap;}",
   ".sr-artacts{display:flex;align-items:center;gap:5px;margin-top:5px;flex-wrap:wrap;}",
   ".sr-art{max-height:0;opacity:0;overflow:hidden;transition:max-height .28s ease,opacity .22s ease;}",
-  ".sr-row:hover .sr-art,.sr-row:focus-visible .sr-art,.sr-row.is-open .sr-art{max-height:160px;opacity:1;}",
+  ".sr-row:hover .sr-art,.sr-row:focus-visible .sr-art,.sr-row.is-open .sr-art{max-height:190px;opacity:1;}",
   ".sr-artinner{padding-top:7px;}",
   ".sr-arttitle{font-size:21px;font-weight:900;line-height:1.15;letter-spacing:1.2px;background:linear-gradient(96deg,var(--c) 0%,var(--c2) 55%,var(--c) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 9px var(--cg));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
   ".sr-purpose{margin-top:5px;font-size:11.5px;line-height:1.55;opacity:.86;}",
+  ".sr-audience{margin-top:4px;font-size:10px;line-height:1.4;opacity:.68;}",
+  ".sr-audience b{color:var(--c);font-weight:600;margin-right:4px;opacity:.9;}",
   ".sr-path{margin-top:5px;font-family:ui-monospace,monospace;font-size:9px;opacity:.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
   ".sr-empty{padding:26px 8px;text-align:center;opacity:.5;font-size:12px;line-height:1.7;}",
   ".sr-err{margin:6px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-size:11px;line-height:1.5;word-break:break-all;}",
-  ".sr-note{margin:4px 0 6px;padding:6px 8px;border:1px dashed var(--sr-border);border-radius:6px;font-size:10px;line-height:1.5;opacity:.68;}",
+  ".sr-note{margin:4px 0 6px;padding:6px 8px;border:1px dashed var(--sr-border);border-radius:6px;font-size:10px;line-height:1.5;opacity:.78;display:flex;align-items:center;gap:6px;}",
+  ".sr-note span{flex:1;min-width:0;}",
   ".sr-foot{font-size:9.5px;opacity:.35;text-align:center;flex:none;}",
   ".sr-tpl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;margin:2px 0 6px;}",
   ".sr-tpl>span{opacity:.62;}",
@@ -213,8 +220,9 @@ function Row(props: {
   onCopy: () => void;
   onCopyName: () => void;
   onCopyPath: () => void;
+  onRevert?: () => void;
 }) {
-  const { skill, cat, open, toggle, copied, failed, nameCopied, pathCopied, onCopy, onCopyName, onCopyPath } = props;
+  const { skill, cat, open, toggle, copied, failed, nameCopied, pathCopied, onCopy, onCopyName, onCopyPath, onRevert } = props;
   const color = cat?.color ?? "#cbd5e1";
   const style = {
     "--c": color,
@@ -241,6 +249,7 @@ function Row(props: {
     >
       <div className="sr-rhead">
         <span className="sr-badge">{skill.badge}</span>
+        {skill.refined ? <span className="sr-refined" title="已应用用户级精修覆盖层">精修</span> : null}
         <span className="sr-name">{skill.name}</span>
         <span className="sr-src">
           {skill.sources.map((source) => (
@@ -267,6 +276,12 @@ function Row(props: {
         <div className="sr-artinner">
           <div className="sr-arttitle">{skill.badge}</div>
           <div className="sr-purpose">{skill.purposeZh || skill.description}</div>
+          {skill.audience ? (
+            <div className="sr-audience">
+              <b>适用</b>
+              {skill.audience}
+            </div>
+          ) : null}
           <div className="sr-path">{skill.path}</div>
           <div className="sr-artacts">
             <button
@@ -287,6 +302,18 @@ function Row(props: {
             >
               {pathCopied ? "路径已复制 ✓" : "复制路径"}
             </button>
+            {skill.refined && onRevert ? (
+              <button
+                className="sr-reset"
+                title="撤销该技能的精修覆盖，恢复本地规则标签"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRevert();
+                }}
+              >
+                恢复本地标签
+              </button>
+            ) : null}
             <span className={copied ? "sr-copyflag" : "sr-arthint"}>{copied ? "已复制 ✓" : "点击卡片复制唤醒语"}</span>
           </div>
         </div>
@@ -312,6 +339,9 @@ export function SkillRadarPanel() {
   const [chainTask, setChainTask] = React.useState("");
   const [copiedKey, setCopiedKey] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [refining, setRefining] = React.useState(false);
+  const [refineMsg, setRefineMsg] = React.useState("");
+  const [refineError, setRefineError] = React.useState("");
   const [baseChain, setBaseChain] = React.useState<ChainData | null>(null);
   const [picker, setPicker] = React.useState<{ stageId: string; index: number } | null>(null);
   const [pickerQuery, setPickerQuery] = React.useState("");
@@ -335,6 +365,131 @@ export function SkillRadarPanel() {
       setLoading(false);
     }
   }, []);
+
+  const refreshChainLabels = React.useCallback(async () => {
+    const q = chainTask.trim();
+    if (!q || !chain) return;
+    try {
+      const res = await fetch("/api/skill-radar/recommend?q=" + encodeURIComponent(q) + "&limit=12", {
+        headers: { accept: "application/json" }
+      });
+      if (!res.ok) return;
+      const json: any = await res.json();
+      if (!json?.ok) return;
+      const fresh = json.data as ChainData;
+      if (!fresh?.chain?.length) return;
+      const freshSkills = new Map<string, ChainSkill>();
+      for (const stage of fresh.chain) {
+        for (const skill of stage.skills) freshSkills.set(skill.name, skill);
+      }
+      setChain((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          template: fresh.template ?? prev.template,
+          total: fresh.total ?? prev.total,
+          chain: prev.chain.map((stage) => {
+            const skills = stage.skills.map((skill) => {
+              const updated = freshSkills.get(skill.name);
+              if (!updated) return skill;
+              return {
+                ...skill,
+                badge: updated.badge,
+                purposeZh: updated.purposeZh,
+                audience: updated.audience,
+                category: updated.category,
+                categoryZh: updated.categoryZh
+              };
+            });
+            const head = skills[0];
+            const edit = edits[stage.id];
+            let wake = stage.wake;
+            if (head && !edit?.wake) {
+              wake =
+                "现在进入「" + stage.title + "」阶段，请使用「" + head.badge + "」(" + head.name + ")。目标：" +
+                stage.hint + "；产出：" + (edit?.output ?? stage.output) + "；验收：" + (edit?.acceptance ?? stage.acceptance) + "。";
+            }
+            return { ...stage, skills, wake };
+          })
+        };
+      });
+      setBaseChain(fresh);
+      setRefineMsg((prev) => (prev ? prev + " · 节点地图标签已同步" : prev));
+    } catch {
+      // Best effort: the refine overlay itself already succeeded.
+    }
+  }, [chainTask, chain, edits]);
+  const postRefine = React.useCallback(
+    async (payload: Record<string, unknown>, success: (data: any) => string) => {
+      setRefineError("");
+      setRefineMsg("");
+      try {
+        const res = await fetch("/api/skill-radar/refine", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const json: any = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) throw new Error(json?.error || "HTTP " + res.status);
+        setRefineMsg(success(json.data ?? {}));
+        await load();
+        await refreshChainLabels();
+      } catch (err) {
+        setRefineError(String((err as Error)?.message ?? err));
+      }
+    },
+    [load, refreshChainLabels]
+  );
+
+  const refineSkills = React.useCallback(async () => {
+    if (typeof window !== "undefined") {
+      const list = skills ?? [];
+      const refinedNow = list.filter((skill) => skill.refined).length;
+      const batches = Math.max(1, Math.ceil(list.length / 12));
+      const ok = window.confirm(
+        "将调用宿主模型精修全部 " + list.length + " 项技能（约 " + batches + " 批）。\n" +
+          "只写入本地覆盖层（~/.skill-radar/refinements.json），不会修改原始 SKILL.md" +
+          (refinedNow ? "；现有 " + refinedNow + " 条精修会被更新" : "") +
+          "。\n\n继续？"
+      );
+      if (!ok) return;
+    }
+    setRefining(true);
+    try {
+      await postRefine({ action: "refine" }, (data) => {
+        const skipped = Array.isArray(data.skipped) ? data.skipped.length : 0;
+        return (
+          "精修完成：更新 " + (data.applied ?? 0) + " 项" +
+          (skipped ? "，跳过 " + skipped + " 项" : "") +
+          (data.model ? " · " + data.model : "")
+        );
+      });
+    } finally {
+      setRefining(false);
+    }
+  }, [postRefine, skills]);
+
+  const revertSkill = React.useCallback(
+    async (name: string) => {
+      setRefining(true);
+      try {
+        await postRefine({ action: "revert", name }, () => "已恢复「" + name + "」的本地规则标签");
+      } finally {
+        setRefining(false);
+      }
+    },
+    [postRefine]
+  );
+
+  const clearRefinements = React.useCallback(async () => {
+    if (typeof window !== "undefined" && !window.confirm("恢复全部技能的本地规则标签？已保存的精修覆盖层会被清空。")) return;
+    setRefining(true);
+    try {
+      await postRefine({ action: "clear" }, (data) => "已恢复全部本地标签（清空 " + (data.cleared ?? 0) + " 条精修）");
+    } finally {
+      setRefining(false);
+    }
+  }, [postRefine]);
 
   React.useEffect(() => {
     void load();
@@ -614,13 +769,14 @@ export function SkillRadarPanel() {
       name: string;
       badge: string;
       purposeZh: string;
+      audience?: string;
       category: string;
       sources: string[];
       color: string;
       candidate: boolean;
     }> = [];
     const push = (
-      item: { name: string; badge: string; purposeZh: string; category: string; sources: string[] },
+      item: { name: string; badge: string; purposeZh: string; audience?: string; category: string; sources: string[] },
       description: string,
       candidate: boolean
     ) => {
@@ -631,6 +787,7 @@ export function SkillRadarPanel() {
         key.includes(q) ||
         item.badge.toLowerCase().includes(q) ||
         item.purposeZh.toLowerCase().includes(q) ||
+        (item.audience ?? "").toLowerCase().includes(q) ||
         description.toLowerCase().includes(q);
       if (!hit) return;
       seen.add(key);
@@ -650,6 +807,7 @@ export function SkillRadarPanel() {
         skill.name.toLowerCase().includes(q) ||
         skill.badge.toLowerCase().includes(q) ||
         skill.purposeZh.toLowerCase().includes(q) ||
+        (skill.audience ?? "").toLowerCase().includes(q) ||
         skill.description.toLowerCase().includes(q)
       );
     });
@@ -667,6 +825,10 @@ export function SkillRadarPanel() {
   }, [filtered, categories]);
 
   const total = skills?.length ?? 0;
+  const refinedCount = React.useMemo(
+    () => (skills ?? []).filter((skill) => skill.refined).length,
+    [skills]
+  );
 
   const libraryView = (
     <>
@@ -677,7 +839,7 @@ export function SkillRadarPanel() {
           onKeyDown={(event) => {
             if (event.key === "Escape") setQuery("");
           }}
-          placeholder="搜索技能名 / 中文标签 / 用途"
+          placeholder="搜索技能名 / 中文标签 / 用途 / 适用对象"
           spellCheck={false}
         />
         {query ? (
@@ -782,6 +944,7 @@ export function SkillRadarPanel() {
                   onCopy={() => void copyText(skillInvocation(skill), "skill:" + skill.name)}
                   onCopyName={() => void copyText(skill.name, "skillname:" + skill.name)}
                   onCopyPath={() => void copyText(skill.path, "path:" + skill.name)}
+                  onRevert={skill.refined ? () => void revertSkill(skill.name) : undefined}
                 />
               ))}
             </div>
@@ -921,7 +1084,7 @@ export function SkillRadarPanel() {
                         />
                         <button
                           className={"sr-skill" + (done ? " is-done" : "")}
-                          title={"点击复制唤醒语：" + skill.name}
+                          title={"点击复制唤醒语：" + skill.name + (skill.purposeZh ? "｜" + skill.purposeZh : "") + (skill.audience ? "｜适用：" + skill.audience : "")}
                           onClick={() => void copyText(skillInvocation(skill), "chainskill:" + key)}
                         >
                           <span className={"sr-role" + (role === "primary" ? " is-main" : "")}>
@@ -1047,10 +1210,37 @@ export function SkillRadarPanel() {
       <style>{CSS}</style>
       <div className="sr-head">
         <span className="sr-title">技能雷达</span>
-        <span className="sr-count">{total ? total + " 项技能" : loading ? "扫描中…" : "0 项技能"}</span>
-        <button className="sr-refresh" onClick={() => void load()} disabled={loading} title="重新扫描技能库">
-          {loading ? "扫描中…" : "刷新"}
-        </button>
+        <span className="sr-count">
+          {total ? total + " 项技能" + (refinedCount ? " · 精修 " + refinedCount : "") : loading ? "扫描中…" : "0 项技能"}
+        </span>
+        <div className="sr-headacts">
+          {refinedCount > 0 ? (
+            <button
+              className="sr-refresh"
+              onClick={() => void clearRefinements()}
+              disabled={refining || loading}
+              title="清空精修覆盖层，恢复全部本地规则标签"
+            >
+              恢复
+            </button>
+          ) : null}
+          <button
+            className="sr-refine"
+            onClick={() => void refineSkills()}
+            disabled={refining || loading}
+            title="显式调用宿主模型精修技能徽章、用途和适用对象（只写本地覆盖层，不改原始 SKILL.md）"
+          >
+            {refining ? "精修中…" : refinedCount > 0 ? "重精修" : "精修用途"}
+          </button>
+          <button
+            className="sr-refresh"
+            onClick={() => void load()}
+            disabled={loading || refining}
+            title="重新扫描技能库"
+          >
+            {loading ? "扫描中…" : "刷新"}
+          </button>
+        </div>
       </div>
 
       <div className="sr-tabs">
@@ -1061,6 +1251,16 @@ export function SkillRadarPanel() {
           节点地图
         </button>
       </div>
+
+      {refineError ? <div className="sr-err">精修失败：{refineError}</div> : null}
+      {refineMsg ? (
+        <div className="sr-note">
+          <span>{refineMsg}</span>
+          <button className="sr-mini" onClick={() => setRefineMsg("")}>
+            关闭
+          </button>
+        </div>
+      ) : null}
 
       {mode === "library" ? libraryView : chainView}
 

@@ -7374,6 +7374,7 @@ var vscode = __toESM(require("vscode"));
 
 // src/core.ts
 var import_node_os = require("node:os");
+var import_node_fs = require("node:fs");
 var import_promises = require("node:fs/promises");
 var import_node_path = require("node:path");
 var import_yaml = __toESM(require_dist(), 1);
@@ -7791,6 +7792,21 @@ async function collectSkills(options = {}) {
       });
     }
   }
+  const refinements = options.refinements ?? (options.refineFile ? loadRefinements(options.refineFile) : void 0);
+  if (refinements) {
+    const normalized = normalizeRefinementMap(refinements);
+    for (const [key, skill] of byName) {
+      const entry = normalized[key];
+      if (!entry) continue;
+      if (entry.badge) skill.badge = entry.badge;
+      if (entry.purposeZh) skill.purposeZh = entry.purposeZh;
+      if (entry.audience) skill.audience = entry.audience;
+      if (entry.category && CATEGORIES.some((category) => category.id === entry.category)) {
+        skill.category = entry.category;
+      }
+      skill.refined = true;
+    }
+  }
   const order = new Map(CATEGORIES.map((category, index) => [category.id, index]));
   const skills = [...byName.values()].sort((a, b) => {
     const diff = (order.get(a.category) ?? 99) - (order.get(b.category) ?? 99);
@@ -7933,6 +7949,7 @@ async function recommendSkills(query, limit = 8, options = {}) {
     category: item.skill.category,
     categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
     purposeZh: item.skill.purposeZh,
+    audience: item.skill.audience,
     sources: item.skill.sources,
     path: item.skill.path,
     score: Math.round(item.score * 100) / 100
@@ -7978,6 +7995,7 @@ async function recommendSkills(query, limit = 8, options = {}) {
         category: item.skill.category,
         categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
         purposeZh: item.skill.purposeZh,
+        audience: item.skill.audience,
         sources: item.skill.sources,
         score: Math.round(item.score * 100) / 100,
         role: skillIndex === 0 ? "primary" : "backup"
@@ -8019,6 +8037,81 @@ function buildFlowPrompt(recommendation, goal) {
   });
   return header + "\n\u6D41\u7A0B\u9636\u6BB5\uFF1A\n\n" + stages.join("\n\n");
 }
+function cleanRefineText(value, max) {
+  if (typeof value !== "string") return void 0;
+  const text = value.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").replace(/^[\s"'\`“”‘’]+|[\s"'\`“”‘’]+$/g, "").trim();
+  if (!text) return void 0;
+  return text.length > max ? text.slice(0, max).trim() : text;
+}
+function normalizeRefineCategory(value) {
+  if (typeof value !== "string") return void 0;
+  const query = value.trim().toLowerCase();
+  if (!query) return void 0;
+  const hit = CATEGORIES.find(
+    (category) => category.id === query || category.zh.toLowerCase() === query || category.en.toLowerCase() === query
+  );
+  if (hit) return hit.id;
+  const partial = CATEGORIES.filter(
+    (category) => category.zh.toLowerCase().includes(query) || category.en.toLowerCase().includes(query)
+  );
+  return partial.length === 1 ? partial[0].id : void 0;
+}
+function normalizeRefinement(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value;
+  const out = {};
+  const badge = cleanRefineText(raw.badge, 16);
+  if (badge) out.badge = badge;
+  const purposeZh = cleanRefineText(raw.purposeZh ?? raw.purpose, 80);
+  if (purposeZh) out.purposeZh = purposeZh;
+  const audience = cleanRefineText(raw.audience ?? raw.target, 40);
+  if (audience) out.audience = audience;
+  const category = normalizeRefineCategory(raw.category);
+  if (category) out.category = category;
+  const updatedAt = cleanRefineText(raw.updatedAt, 40);
+  if (updatedAt) out.updatedAt = updatedAt;
+  const model = cleanRefineText(raw.model, 120);
+  if (model) out.model = model;
+  return out.badge || out.purposeZh || out.audience || out.category ? out : null;
+}
+function normalizeRefinementMap(source) {
+  const out = {};
+  for (const [key, value] of Object.entries(source ?? {})) {
+    const name = String(key).trim().toLowerCase();
+    if (!name) continue;
+    const entry = normalizeRefinement(value);
+    if (entry) out[name] = entry;
+  }
+  return out;
+}
+function defaultRefinementFile() {
+  const env2 = process.env.SKILL_RADAR_REFINE_FILE;
+  if (env2 && env2.trim()) return env2.trim();
+  return (0, import_node_path.join)((0, import_node_os.homedir)(), ".skill-radar", "refinements.json");
+}
+function loadRefinements(file = defaultRefinementFile()) {
+  try {
+    const raw = JSON.parse((0, import_node_fs.readFileSync)(file, "utf8"));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const source = raw.refinements && typeof raw.refinements === "object" && !Array.isArray(raw.refinements) ? raw.refinements : raw;
+    return normalizeRefinementMap(source);
+  } catch {
+    return {};
+  }
+}
+var REFINE_SYSTEM_PROMPT = [
+  "\u4F60\u662F\u667A\u80FD\u4F53\u6280\u80FD\u5E93\u7684\u4E2D\u6587\u6807\u7B7E\u7F16\u8F91\u3002",
+  "\u4EFB\u52A1\uFF1A\u4E3A\u6BCF\u4E2A\u5DF2\u5B89\u88C5 skill \u751F\u6210\u66F4\u6E05\u6670\u7684\u5C55\u793A\u6807\u7B7E\uFF0C\u8BA9\u7528\u6237\u4E00\u773C\u770B\u61C2\u5B83\u7684\u7528\u9014\u548C\u9002\u7528\u5BF9\u8C61\u3002",
+  "\u53EA\u6839\u636E\u7ED9\u51FA\u7684 name / description / \u5F53\u524D\u6807\u7B7E\u63A8\u65AD\uFF1B\u4E0D\u8981\u7F16\u9020\u63CF\u8FF0\u91CC\u4E0D\u5B58\u5728\u7684\u80FD\u529B\u3002\u63CF\u8FF0\u4E3A\u7A7A\u6216\u8FC7\u77ED\u65F6\u4FDD\u5B88\u8868\u8FF0\u3002",
+  "\u8F93\u51FA\u5FC5\u987B\u662F\u4E25\u683C JSON\uFF0C\u4E0D\u8981 Markdown \u4EE3\u7801\u5757\uFF0C\u4E0D\u8981\u989D\u5916\u89E3\u91CA\u3002\u683C\u5F0F\uFF1A",
+  '{"items":[{"name":"\u6280\u80FD\u539F\u540D","badge":"\u5FBD\u7AE0","purposeZh":"\u4E00\u53E5\u8BDD\u4E2D\u6587\u7528\u9014","audience":"\u9002\u7528\u5BF9\u8C61","category":"\u5206\u7C7Bid"}]}',
+  "\u8981\u6C42\uFF1A",
+  "- badge\uFF1A2~8 \u4E2A\u4E2D\u6587\u5B57\u7B26\uFF08\u53EF\u542B\u7B80\u77ED\u82F1\u6587\uFF09\uFF0C\u7B80\u6D01\u597D\u8BB0\uFF0C\u4E0D\u8981\u548C name \u5B8C\u5168\u91CD\u590D\uFF0C\u4E0D\u4F7F\u7528\u6362\u884C\u6216\u5F15\u53F7\u3002",
+  "- purposeZh\uFF1A\u4E00\u53E5\u4E2D\u6587\uFF0C\u7EA6 20~50 \u5B57\uFF0C\u8BF4\u6E05\u300C\u505A\u4EC0\u4E48 + \u8F93\u51FA\u4EC0\u4E48\u300D\uFF0C\u7ED3\u5C3E\u4E0D\u52A0\u53E5\u53F7\u3002",
+  "- audience\uFF1A\u4E0D\u8D85\u8FC7 16 \u5B57\uFF0C\u5982\u300C\u79D1\u7814\u4F5C\u8005\u300D\u300C\u524D\u7AEF\u5F00\u53D1\u8005\u300D\u300C\u8BBA\u6587\u6295\u7A3F\u8005\u300D\u3002",
+  "- category\uFF1A\u53EA\u80FD\u4ECE\u4EE5\u4E0B id \u4E2D\u9009\u62E9\uFF1A" + CATEGORIES.map((category) => category.id + "(" + category.zh + ")").join("\u3001"),
+  "- \u6BCF\u4E2A\u8F93\u5165\u6280\u80FD\u5FC5\u987B\u8FD4\u56DE\u4E14\u53EA\u8FD4\u56DE\u4E00\u6B21\uFF1Bname \u5FC5\u987B\u4E0E\u8F93\u5165\u5B8C\u5168\u4E00\u81F4\u3002"
+].join("\n");
 
 // adapters/vscode/src/webview.ts
 function renderWebviewHtml(nonce) {
@@ -8168,6 +8261,9 @@ function renderWebviewHtml(nonce) {
     }
     .copied { margin-left: auto; flex: none; font-size: 9.5px; color: #34d399; white-space: nowrap; }
     .purpose { font-size: 11px; line-height: 1.45; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+    .refined { flex: none; font-size: 8.5px; font-weight: 700; padding: 0 4px; line-height: 1.55; border: 1px solid rgba(34,211,238,.55); border-radius: 3px; color: #22d3ee; background: rgba(34,211,238,.08); white-space: nowrap; }
+    .audience { font-size: 10px; line-height: 1.45; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+    .audience b { color: var(--c); font-weight: 600; margin-right: 4px; }
     .sources { display: flex; flex-wrap: wrap; gap: 3px; }
     .source { font-size: 8.5px; line-height: 1.5; padding: 0 4px; border: 1px solid var(--vscode-panel-border); border-radius: 3px; color: var(--vscode-descriptionForeground); }
     .empty { padding: 16px 4px; text-align: center; color: var(--vscode-descriptionForeground); font-size: 11px; line-height: 1.6; }
@@ -8382,7 +8478,7 @@ function renderWebviewHtml(nonce) {
         return state.skills.filter(function (skill) {
           if (state.active !== "all" && skill.category !== state.active) return false;
           if (!q) return true;
-          var haystack = [skill.name, skill.badge, skill.purposeZh, skill.description].join(" ").toLowerCase();
+          var haystack = [skill.name, skill.badge, skill.purposeZh, skill.audience || "", skill.description].join(" ").toLowerCase();
           return haystack.indexOf(q) !== -1;
         });
       }
@@ -8430,10 +8526,12 @@ function renderWebviewHtml(nonce) {
               '<button class="skill-row" style="' + style + '" data-action="copy-skill" data-name="' + esc(skill.name) + '" title="\u70B9\u51FB\u590D\u5236\u5524\u9192\u8BED">' +
               '<span class="row-top">' +
               '<span class="badge">' + esc(skill.badge) + "</span>" +
+              (skill.refined ? '<span class="refined">\u7CBE\u4FEE</span>' : "") +
               '<span class="name">' + esc(skill.name) + "</span>" +
               (copied ? '<span class="copied">\u5DF2\u590D\u5236</span>' : "") +
               "</span>" +
               '<span class="purpose">' + esc(skill.purposeZh) + "</span>" +
+              (skill.audience ? '<span class="audience"><b>\u9002\u7528</b>' + esc(skill.audience) + "</span>" : "") +
               '<span class="sources">' + sourceText(skill.sources).map(function (src) { return '<span class="source">' + esc(src) + "</span>"; }).join("") + "</span>" +
               "</button>"
             );
@@ -8739,7 +8837,7 @@ var SkillRadarViewProvider = class {
   }
   async refresh() {
     try {
-      const { skills, categories } = await collectSkills({ sources: this.sources() });
+      const { skills, categories } = await collectSkills({ sources: this.sources(), refineFile: defaultRefinementFile() });
       await this.post({
         type: "skills",
         skills,
@@ -8763,7 +8861,7 @@ var SkillRadarViewProvider = class {
     if (!task) return;
     this.lastTask = task;
     try {
-      const recommendation = await recommendSkills(task, 12, { sources: this.sources() });
+      const recommendation = await recommendSkills(task, 12, { sources: this.sources(), refineFile: defaultRefinementFile() });
       this.recommendation = recommendation;
       await this.post({ type: "recommendation", task, recommendation });
     } catch (error) {
@@ -8797,7 +8895,7 @@ var SkillRadarViewProvider = class {
       const task = String(payload.task ?? "").trim();
       if (!task) return;
       try {
-        const recommendation = this.recommendation && this.lastTask === task ? this.recommendation : await recommendSkills(task, 12, { sources: this.sources() });
+        const recommendation = this.recommendation && this.lastTask === task ? this.recommendation : await recommendSkills(task, 12, { sources: this.sources(), refineFile: defaultRefinementFile() });
         this.recommendation = recommendation;
         this.lastTask = task;
         const text = type === "prompt" ? buildFlowPrompt(recommendation, task) : buildChainChecklist(recommendation, task);

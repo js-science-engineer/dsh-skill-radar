@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -19,6 +20,27 @@ export interface SkillRecord {
   sources: string[];
   path: string;
   purposeZh: string;
+  /** 适用对象，可由 LLM 精修层补充。 */
+  audience?: string;
+  /** 是否应用了用户级精修覆盖层。 */
+  refined?: boolean;
+}
+
+export interface SkillRefinement {
+  badge?: string;
+  purposeZh?: string;
+  audience?: string;
+  category?: string;
+  updatedAt?: string;
+  model?: string;
+}
+
+export type RefinementMap = Record<string, SkillRefinement>;
+
+export interface RefinePrompt {
+  system: string;
+  user: string;
+  skills: Array<{ name: string; description: string; badge: string; purposeZh: string; category: string }>;
 }
 
 export interface SkillSource {
@@ -41,6 +63,10 @@ export interface CollectSkillsOptions {
   native?: NativeSkillProvider | null;
   nativeSourceKey?: string;
   projectDir?: string;
+  /** 直接传入的精修覆盖层；优先级高于 refineFile。 */
+  refinements?: RefinementMap;
+  /** 精修覆盖层 JSON 文件路径；传空字符串可禁用覆盖层。 */
+  refineFile?: string;
 }
 
 export interface ChainCandidate {
@@ -49,6 +75,7 @@ export interface ChainCandidate {
   category: string;
   categoryZh: string;
   purposeZh: string;
+  audience?: string;
   sources: string[];
   path: string;
   score: number;
@@ -60,6 +87,7 @@ export interface ChainSkill {
   category: string;
   categoryZh: string;
   purposeZh: string;
+  audience?: string;
   sources: string[];
   score: number;
   role: "primary" | "backup";
@@ -535,6 +563,23 @@ export async function collectSkills(
     }
   }
 
+  const refinements =
+    options.refinements ?? (options.refineFile ? loadRefinements(options.refineFile) : undefined);
+  if (refinements) {
+    const normalized = normalizeRefinementMap(refinements as Record<string, unknown>);
+    for (const [key, skill] of byName) {
+      const entry = normalized[key];
+      if (!entry) continue;
+      if (entry.badge) skill.badge = entry.badge;
+      if (entry.purposeZh) skill.purposeZh = entry.purposeZh;
+      if (entry.audience) skill.audience = entry.audience;
+      if (entry.category && CATEGORIES.some((category) => category.id === entry.category)) {
+        skill.category = entry.category;
+      }
+      skill.refined = true;
+    }
+  }
+
   const order = new Map(CATEGORIES.map((category, index) => [category.id, index]));
   const skills = [...byName.values()].sort((a, b) => {
     const diff = (order.get(a.category) ?? 99) - (order.get(b.category) ?? 99);
@@ -706,6 +751,7 @@ export async function recommendSkills(
       category: item.skill.category,
       categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
       purposeZh: item.skill.purposeZh,
+      audience: item.skill.audience,
       sources: item.skill.sources,
       path: item.skill.path,
       score: Math.round(item.score * 100) / 100
@@ -762,6 +808,7 @@ export async function recommendSkills(
         category: item.skill.category,
         categoryZh: categoryZh.get(item.skill.category) ?? item.skill.category,
         purposeZh: item.skill.purposeZh,
+        audience: item.skill.audience,
         sources: item.skill.sources,
         score: Math.round(item.score * 100) / 100,
         role: skillIndex === 0 ? ("primary" as const) : ("backup" as const)
@@ -891,4 +938,269 @@ export function buildFlowPrompt(recommendation: Recommendation, goal: string): s
     );
   });
   return header + "\n流程阶段：\n\n" + stages.join("\n\n");
+}
+
+
+// ---------------------------------------------------------------------------
+// M4: 用户级精修覆盖层（不修改原始 SKILL.md）
+// ---------------------------------------------------------------------------
+
+export const REFINE_BATCH_SIZE = 25;
+
+function cleanRefineText(value: unknown, max: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s"'\`“”‘’]+|[\s"'\`“”‘’]+$/g, "")
+    .trim();
+  if (!text) return undefined;
+  return text.length > max ? text.slice(0, max).trim() : text;
+}
+
+function normalizeRefineCategory(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const query = value.trim().toLowerCase();
+  if (!query) return undefined;
+  const hit = CATEGORIES.find(
+    (category) =>
+      category.id === query ||
+      category.zh.toLowerCase() === query ||
+      category.en.toLowerCase() === query
+  );
+  if (hit) return hit.id;
+  const partial = CATEGORIES.filter(
+    (category) =>
+      category.zh.toLowerCase().includes(query) ||
+      category.en.toLowerCase().includes(query)
+  );
+  return partial.length === 1 ? partial[0].id : undefined;
+}
+
+export function normalizeRefinement(value: unknown): SkillRefinement | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const out: SkillRefinement = {};
+  const badge = cleanRefineText(raw.badge, 16);
+  if (badge) out.badge = badge;
+  const purposeZh = cleanRefineText(raw.purposeZh ?? raw.purpose, 80);
+  if (purposeZh) out.purposeZh = purposeZh;
+  const audience = cleanRefineText(raw.audience ?? raw.target, 40);
+  if (audience) out.audience = audience;
+  const category = normalizeRefineCategory(raw.category);
+  if (category) out.category = category;
+  const updatedAt = cleanRefineText(raw.updatedAt, 40);
+  if (updatedAt) out.updatedAt = updatedAt;
+  const model = cleanRefineText(raw.model, 120);
+  if (model) out.model = model;
+  return out.badge || out.purposeZh || out.audience || out.category ? out : null;
+}
+
+export function normalizeRefinementMap(source: Record<string, unknown>): RefinementMap {
+  const out: RefinementMap = {};
+  for (const [key, value] of Object.entries(source ?? {})) {
+    const name = String(key).trim().toLowerCase();
+    if (!name) continue;
+    const entry = normalizeRefinement(value);
+    if (entry) out[name] = entry;
+  }
+  return out;
+}
+
+export function defaultRefinementFile(): string {
+  const env = process.env.SKILL_RADAR_REFINE_FILE;
+  if (env && env.trim()) return env.trim();
+  return join(homedir(), ".skill-radar", "refinements.json");
+}
+
+export function loadRefinements(file = defaultRefinementFile()): RefinementMap {
+  try {
+    const raw = JSON.parse(readFileSync(file, "utf8"));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const source =
+      raw.refinements && typeof raw.refinements === "object" && !Array.isArray(raw.refinements)
+        ? raw.refinements
+        : raw;
+    return normalizeRefinementMap(source as Record<string, unknown>);
+  } catch {
+    return {};
+  }
+}
+
+export function saveRefinements(map: RefinementMap, file = defaultRefinementFile()): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const payload = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    refinements: normalizeRefinementMap(map as Record<string, unknown>),
+  };
+  const temp = file + ".part";
+  writeFileSync(temp, JSON.stringify(payload, null, 2) + "\n", "utf8");
+  try {
+    renameSync(temp, file);
+  } catch {
+    try {
+      unlinkSync(file);
+    } catch {
+      // Target does not exist; rename below can proceed.
+    }
+    renameSync(temp, file);
+  }
+}
+
+export function applyRefinements(skills: SkillRecord[], refinements: RefinementMap): SkillRecord[] {
+  const normalized = normalizeRefinementMap(refinements as Record<string, unknown>);
+  return skills.map((skill) => {
+    const entry = normalized[skill.name.toLowerCase()];
+    if (!entry) return skill;
+    return {
+      ...skill,
+      badge: entry.badge ?? skill.badge,
+      purposeZh: entry.purposeZh ?? skill.purposeZh,
+      audience: entry.audience ?? skill.audience,
+      category:
+        entry.category && CATEGORIES.some((category) => category.id === entry.category)
+          ? entry.category
+          : skill.category,
+      refined: true,
+    };
+  });
+}
+
+const REFINE_SYSTEM_PROMPT = [
+  "你是智能体技能库的中文标签编辑。",
+  "任务：为每个已安装 skill 生成更清晰的展示标签，让用户一眼看懂它的用途和适用对象。",
+  "只根据给出的 name / description / 当前标签推断；不要编造描述里不存在的能力。描述为空或过短时保守表述。",
+  "输出必须是严格 JSON，不要 Markdown 代码块，不要额外解释。格式：",
+  '{"items":[{"name":"技能原名","badge":"徽章","purposeZh":"一句话中文用途","audience":"适用对象","category":"分类id"}]}',
+  "要求：",
+  "- badge：2~8 个中文字符（可含简短英文），简洁好记，不要和 name 完全重复，不使用换行或引号。",
+  "- purposeZh：一句中文，约 20~50 字，说清「做什么 + 输出什么」，结尾不加句号。",
+  "- audience：不超过 16 字，如「科研作者」「前端开发者」「论文投稿者」。",
+  "- category：只能从以下 id 中选择：" + CATEGORIES.map((category) => category.id + "(" + category.zh + ")").join("、"),
+  "- 每个输入技能必须返回且只返回一次；name 必须与输入完全一致。",
+].join("\n");
+
+export function buildRefinePrompt(skills: SkillRecord[]): RefinePrompt {
+  const items = skills.map((skill) => ({
+    name: skill.name,
+    description: skill.description.length > 400 ? skill.description.slice(0, 400) + "…" : skill.description,
+    badge: skill.badge,
+    purposeZh: skill.purposeZh,
+    category: skill.category,
+  }));
+  const user = ["请为下面这批技能生成中文展示标签，返回 JSON：", JSON.stringify(items, null, 2)].join("\n");
+  return { system: REFINE_SYSTEM_PROMPT, user, skills: items };
+}
+
+export interface RefineParseResult {
+  applied: Array<{ name: string; refinement: SkillRefinement }>;
+  skipped: Array<{ name: string; reason: string }>;
+}
+
+function extractJsonCandidates(text: string): string[] {
+  const out: string[] = [];
+  const trimmed = text.trim();
+  if (!trimmed) return out;
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) out.push(trimmed);
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) out.push(fenced[1].trim());
+  const firstObj = trimmed.indexOf("{");
+  const lastObj = trimmed.lastIndexOf("}");
+  if (firstObj >= 0 && lastObj > firstObj) out.push(trimmed.slice(firstObj, lastObj + 1));
+  const firstArr = trimmed.indexOf("[");
+  const lastArr = trimmed.lastIndexOf("]");
+  if (firstArr >= 0 && lastArr > firstArr) out.push(trimmed.slice(firstArr, lastArr + 1));
+  return [...new Set(out)];
+}
+
+export function parseRefineResponse(text: string, skills: SkillRecord[]): RefineParseResult {
+  const byName = new Map(skills.map((skill) => [skill.name.toLowerCase(), skill]));
+  let data: unknown;
+  for (const candidate of extractJsonCandidates(text)) {
+    try {
+      data = JSON.parse(candidate);
+      break;
+    } catch {
+      // Try the next candidate shape.
+    }
+  }
+  if (data === undefined) {
+    return { applied: [], skipped: [{ name: "*", reason: "响应不是合法 JSON" }] };
+  }
+  let entries: Array<{ name: string; value: unknown }> = [];
+  if (Array.isArray(data)) {
+    entries = data.map((item) => ({ name: String((item as Record<string, unknown> | null)?.name ?? ""), value: item }));
+  } else if (data && typeof data === "object") {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.items)) {
+      entries = obj.items.map((item) => ({
+        name: String((item as Record<string, unknown> | null)?.name ?? ""),
+        value: item,
+      }));
+    } else if (obj.skills && typeof obj.skills === "object" && !Array.isArray(obj.skills)) {
+      entries = Object.entries(obj.skills as Record<string, unknown>).map(([name, value]) => ({ name, value }));
+    } else if (obj.refinements && typeof obj.refinements === "object" && !Array.isArray(obj.refinements)) {
+      entries = Object.entries(obj.refinements as Record<string, unknown>).map(([name, value]) => ({ name, value }));
+    } else if (
+      typeof obj.name === "string" &&
+      ("badge" in obj || "purposeZh" in obj || "purpose" in obj || "audience" in obj || "target" in obj || "category" in obj)
+    ) {
+      entries = [{ name: obj.name, value: obj }];
+    } else {
+      entries = Object.entries(obj).map(([name, value]) => ({ name, value }));
+    }
+  }
+
+  const applied: Array<{ name: string; refinement: SkillRefinement }> = [];
+  const skipped: Array<{ name: string; reason: string }> = [];
+  const seen = new Set<string>();
+  for (const { name, value } of entries) {
+    const key = name.trim().toLowerCase();
+    const skill = byName.get(key);
+    if (!skill) {
+      skipped.push({ name: name || "(空)", reason: "未知技能名" });
+      continue;
+    }
+    if (seen.has(key)) {
+      skipped.push({ name: skill.name, reason: "重复条目" });
+      continue;
+    }
+    seen.add(key);
+    const refinement = normalizeRefinement(value);
+    if (!refinement) {
+      skipped.push({ name: skill.name, reason: "字段无效" });
+      continue;
+    }
+    applied.push({ name: skill.name, refinement });
+  }
+  return { applied, skipped };
+}
+
+export const REFINE_LLM_BATCH_SIZE = 12;
+
+export function chunkSkills<T>(items: T[], size = REFINE_BATCH_SIZE): T[][] {
+  const step = Math.max(1, Math.floor(size) || REFINE_BATCH_SIZE);
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += step) out.push(items.slice(i, i + step));
+  return out;
+}
+
+export function mergeRefinementResults(
+  existing: RefinementMap,
+  result: RefineParseResult,
+  meta: { model?: string; updatedAt?: string } = {}
+): RefinementMap {
+  const out: RefinementMap = { ...normalizeRefinementMap(existing as Record<string, unknown>) };
+  const updatedAt = meta.updatedAt ?? new Date().toISOString();
+  for (const item of result.applied) {
+    const key = item.name.trim().toLowerCase();
+    if (!key) continue;
+    out[key] = {
+      ...item.refinement,
+      ...(meta.model ? { model: meta.model } : {}),
+      updatedAt,
+    };
+  }
+  return out;
 }
