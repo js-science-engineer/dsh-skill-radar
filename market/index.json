@@ -64,8 +64,8 @@
         "zh": "技能雷达"
       },
       "description": {
-        "en": "Colorful badges for installed skills, copy-ready wake-up prompts, and editable stage-by-stage skill maps across DSH, Claude Code, Codex and VS Code agents.",
-        "zh": "给已安装技能加上可读的彩色徽章，点击即复制唤醒语，并为多步项目生成可编辑的分阶段技能地图；同一套核心支持 DSH、Claude Code、Codex 与 VS Code 系宿主。"
+        "en": "Colorful skill badges, explicit local LLM refinement, copy-ready wake-up prompts, and editable stage-by-stage skill maps across DSH, Claude Code, Codex and VS Code agents.",
+        "zh": "给已安装技能加上可读的彩色徽章，支持显式触发的本地 LLM 精修（不修改原始 SKILL.md）、点击即复制唤醒语，并为多步项目生成可编辑的分阶段技能地图；同一套核心支持 DSH、Claude Code、Codex 与 VS Code 系宿主。"
       },
       "icon": "icons/dsh-skill-radar.svg",
       "author": "js-science-engineer",
@@ -83,6 +83,18 @@
         ]
       },
       "versions": [
+        {
+          "version": "0.3.0",
+          "publishTimestamp": 1797482937,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/js-science-engineer/dsh-skill-radar",
+            "commit": "11d6f05ae4015f39cfbcface13d2cbb1e5cb7e42"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0"
+          }
+        },
         {
           "version": "0.2.0",
           "publishTimestamp": 1797435390,
