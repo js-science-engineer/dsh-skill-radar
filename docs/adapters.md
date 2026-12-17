@@ -13,9 +13,9 @@ Skill Radar is built as a host-agnostic core (`src/core.ts`) plus thin adapters:
 | Host | Package / entry | How it reads skills | Status |
 |---|---|---|---|
 | DeepSeek Harness (DSH) | `dsh-skill-radar` npm/git bundle + plugin index | Live `ctx.skills` catalog + user/project directories | Published v0.2.0, 86 skills on this machine |
-| Claude Code | `.claude-plugin/` + `skills/` + `commands/` | Bundled `skill-radar.mjs` CLI or `recommend_skills` if present | Manifest + CLI ready, needs live Claude Code check |
-| OpenAI Codex | `skills/skill-radar/` folder | Bundled `skill-radar.mjs` CLI + local skill directories | Ready to copy/symlink, needs live Codex check |
-| Cline / Roo Code / Kilo Code | `adapters/vscode/` `.vsix` | Webview scanning user + workspace skill directories | Extension built and activation-tested with mock host |
+| Claude Code | `.claude-plugin/` + `skills/` + `commands/` | Bundled `skill-radar.mjs` CLI or `recommend_skills` if present | `claude plugin validate .` passed (2026-12-17); `skill-radar.mjs --version` 0.2.0 |
+| OpenAI Codex | `skills/skill-radar/` folder | Bundled `skill-radar.mjs` CLI + local skill directories | Installed to `~/.codex/skills/skill-radar`; CLI 0.2.0 + fixture recommend verified (2026-12-17) |
+| Cline / Roo Code / Kilo Code | `adapters/vscode/` `.vsix` | Webview scanning user + workspace skill directories | VSIX 0.2.0 installed in VS Code (`js-science-engineer.skill-radar@0.2.0`); activation tested with mock host and headless Edge |
 | Cursor / Windsurf | `adapters/vscode/` `.vsix` | Same VS Code webview, project + global skill directories | Same package; needs host-specific smoke test |
 | GitHub Copilot (VS Code) | `adapters/vscode/` `.vsix` | Same VS Code webview | Same package; JetBrains needs separate adapter later |
 | OpenCode / Goose / Aider / Continue / Gemini CLI | `lib/cli.js` or `skills/skill-radar/skill-radar.mjs` | `--project` directories and global skill paths | CLI ready; host command wiring later |
@@ -129,4 +129,5 @@ The CLI requires Node.js 22.19+ (or 24+).
 
 - The core is pure TypeScript/JavaScript with no native dependencies and works on Windows, macOS and Linux from one package.
 - Android and iOS are not separate builds of this plugin. They need a mobile host that exposes a skill/plugin API and a separate mobile UI.
-- Closer hosts to add next: Claude Code/Codex live validation, then OpenCode/Goose command registration and VS Code IP market listing.
+- Verified on 2026-12-17: Claude Code `claude plugin validate .` passed, Codex skill copied to `~/.codex/skills/skill-radar`, VS Code VSIX installed and listed.
+- Next hosts: OpenCode/Goose command registration, then VS Code Marketplace listing and Cursor/Windsurf host smoke tests.
